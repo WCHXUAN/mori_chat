@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mori — 你的日常聊天夥伴</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #f6f6f7;
+      color: #1f2328;
+      margin: 0;
+      padding: 0;
+    }
+    .mori-card {
+      background-color: #ffffff;
+      border: 1px solid #ececef;
+      border-radius: 26px;
+      box-shadow: 0 4px 28px rgba(0, 0, 0, 0.03);
+    }
+    /* Pure natural journal sentence: NO underline or background color by default, subtle lift on hover */
+    .note-float-sentence {
+      position: relative;
+      display: inline;
+      padding: 2px 3px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background-color 0.16s ease, box-shadow 0.16s ease;
+      line-height: 2.05;
+      color: #262626;
+    }
+    .note-float-sentence:hover {
+      background-color: #f4f4f5;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+    }
+    .note-float-sentence .hover-date-badge {
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .note-float-sentence:hover .hover-date-badge {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    @keyframes msgPulse {
+      0% { box-shadow: 0 0 0 0 rgba(38, 38, 38, 0.35); transform: scale(1.01); }
+      50% { box-shadow: 0 0 0 8px rgba(38, 38, 38, 0); transform: scale(1.02); }
+      100% { box-shadow: 0 0 0 0 rgba(38, 38, 38, 0); transform: scale(1); }
+    }
+    .jump-highlight {
+      animation: msgPulse 1.6s ease-out 2;
+      outline: 2px solid #262626;
+      outline-offset: 3px;
+      border-radius: 18px;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #e4e4e7;
+      border-radius: 9999px;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-5">
+
+  <!-- Pure Mori App Shell -->
+  <div class="mori-card w-full max-w-3xl h-[90vh] max-h-[820px] flex flex-col overflow-hidden relative">
+
+    <!-- TOP BAR: Clean mori logo on left, minimal subtle date & profile icons on right -->
+    <header class="px-6 py-4 border-b border-neutral-100 flex items-center justify-between shrink-0 bg-white">
+      <div class="flex items-center gap-2">
+        <svg class="w-5 h-5 text-neutral-800" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+          <path d="M12 14.5s-3-1.8-3-3.6a1.7 1.7 0 0 1 3-1.1 1.7 1.7 0 0 1 3 1.1c0 1.8-3 3.6-3 3.6z"/>
+        </svg>
+        <span class="font-semibold text-[15px] tracking-tight text-neutral-900">mori</span>
+      </div>
+
+      <div class="flex items-center gap-2 text-neutral-500">
+        <!-- Clock / Current Date Pill -->
+        <button id="btnToggleDatePop" title="目前日期" class="px-2.5 py-1 rounded-full bg-neutral-100/80 hover:bg-neutral-200/70 text-neutral-600 text-xs flex items-center gap-1.5 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <polyline points="12 7 12 12 15 15"/>
+          </svg>
+          <span id="headerDateLabel">4月5日</span>
+        </button>
+
+        <!-- Sliders: Jumps to 我的 -->
+        <button id="btnTopSettings" title="我的檔案與偏好" class="p-1.5 rounded-full hover:bg-neutral-100 hover:text-neutral-900 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+            <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+            <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+            <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Floating Date Picker Popover -->
+    <div id="datePopover" class="hidden absolute top-14 right-6 z-30 bg-white border border-neutral-200 rounded-2xl shadow-lg p-3 text-xs flex items-center gap-2">
+      <span class="text-neutral-500">目前日期：</span>
+      <input type="date" id="queryDateInput" value="2026-04-05" class="border border-neutral-200 rounded-lg px-2 py-1 text-neutral-800 focus:outline-none">
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 1: 💬 聊天 (Pure Mori Chat Page - Default View)                -->
+    <!-- =================================================================== -->
+    <main id="pageChat" class="flex-1 flex flex-col overflow-hidden bg-white">
+
+      <!-- Mori Partner Header inside Chat -->
+      <div class="px-8 sm:px-14 pt-6 pb-4">
+        <div class="flex items-center justify-between pb-4 border-b border-neutral-100">
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-800">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M9 10.5c.3-.5.8-.8 1.4-.8s1.1.3 1.4.8"/>
+                <path d="M12.2 10.5c.3-.5.8-.8 1.4-.8s1.1.3 1.4.8"/>
+                <path d="M8.5 14a4.5 4.5 0 0 0 7 0"/>
+              </svg>
+            </div>
+            <div>
+              <h1 class="font-semibold text-[15px] text-neutral-900 leading-snug">Mori</h1>
+              <p id="chatModeLabel" class="text-xs text-neutral-500">本機聊天 · 固定回覆</p>
+            </div>
+          </div>
+
+          <button id="btnMoreChatMenu" title="對話選項" class="text-neutral-400 hover:text-neutral-700 p-1.5 rounded-full hover:bg-neutral-50 transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Context Banner when user right-clicks highlighted text in Note to "聊天更正" -->
+      <div id="chatCorrectionBanner" class="hidden mx-8 sm:mx-14 mb-2 px-4 py-2.5 rounded-2xl bg-neutral-100 border border-neutral-200 flex items-center justify-between gap-2 text-xs">
+        <div class="truncate">
+          <span class="font-semibold text-neutral-800">正在更正筆記內容：</span>
+          <span id="chatCorrectionQuote" class="text-neutral-600"></span>
+        </div>
+        <button id="btnCancelChatCorrectionMode" class="text-neutral-400 hover:text-neutral-800 shrink-0">✕</button>
+      </div>
+
+      <!-- Chat Messages Stream -->
+      <div id="chatMessagesContainer" class="flex-1 px-8 sm:px-14 py-2 space-y-5 overflow-y-auto custom-scroll">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Optional Quick Conversation Prompts Drawer (Toggled via '+' in input bar) -->
+      <div id="quickPromptPopover" class="hidden mx-8 sm:mx-14 mb-2 p-3 rounded-2xl bg-neutral-50 border border-neutral-200/80 text-xs space-y-2">
+        <button id="btnSwitchChatMode" class="text-neutral-800 hover:underline font-medium">試用示範對話</button>
+        <div id="demoPrompts" class="space-y-2">
+          <button id="btnAddSession3" class="text-neutral-800 hover:underline font-medium">+ 聊下一段日常話題</button>
+          <div id="quickQuestionsBar" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Pill Input Box -->
+      <div class="px-8 sm:px-14 py-5 bg-white shrink-0">
+        <p id="chatStatus" role="status" class="hidden mb-2 text-xs text-neutral-500"></p>
+        <div class="flex items-center gap-2 border border-neutral-200 rounded-full px-4 py-2 bg-white shadow-2xs focus-within:border-neutral-400 transition">
+          <button id="btnToggleQuickPrompts" title="展開快速對話與提問選項" class="text-neutral-400 hover:text-neutral-800 text-lg leading-none px-1 transition">+</button>
+          <input id="chatInputBox" type="text" placeholder="傳送訊息..." class="flex-1 text-sm text-neutral-800 placeholder-neutral-400 bg-transparent focus:outline-none">
+          <button id="btnVoiceHint" title="語音輸入" class="text-neutral-400 hover:text-neutral-600 px-1 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>
+            </svg>
+          </button>
+          <button id="sendChatBtn" title="傳送" class="w-8 h-8 rounded-full bg-[#262626] hover:bg-neutral-700 text-white flex items-center justify-center transition shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="19" x2="12" y2="5"/>
+              <polyline points="5 12 12 5 19 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 2: 📖 筆記 (Daily Event Journal: "What happened on which day") -->
+    <!-- =================================================================== -->
+    <main id="pageNotes" class="hidden flex-1 overflow-y-auto custom-scroll px-8 sm:px-14 py-6 bg-white flex flex-col">
+
+      <!-- Top Date Strip & Month Toggle -->
+      <div class="pb-5 border-b border-neutral-100 space-y-3.5 shrink-0">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <h1 class="font-semibold text-base text-neutral-900">2026 年 4 月</h1>
+            <span class="text-xs text-neutral-400">· 日記示範</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button id="btnViewModeList" class="px-3 py-1 rounded-full bg-neutral-100 text-neutral-800 font-medium transition">日期橫軸</button>
+            <button id="btnViewModeCalendar" class="px-3 py-1 rounded-full text-neutral-400 hover:text-neutral-800 transition">月曆展開</button>
+          </div>
+        </div>
+
+        <!-- Horizontal Date Selector Pills -->
+        <div id="dateCardsContainer" class="flex items-center gap-2 overflow-x-auto custom-scroll pb-1">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Optional Expandable Full Month Grid -->
+        <div id="calendarGridWrap" class="hidden pt-2">
+          <div class="p-4 rounded-2xl border border-neutral-100 bg-neutral-50/50 space-y-2">
+            <div class="grid grid-cols-7 text-center text-[11px] text-neutral-400 font-medium">
+              <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+            </div>
+            <div id="calendarDaysGrid" class="grid grid-cols-7 gap-1 text-xs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- THE SELECTED DAY'S ACCUMULATED JOURNAL -->
+      <div id="notesDetailView" class="flex-1 flex flex-col justify-between py-6 space-y-6">
+
+        <div class="space-y-6">
+          <div class="flex items-baseline justify-between">
+            <div class="flex items-baseline gap-3">
+              <span id="detailDateBadge" class="text-2xl sm:text-3xl font-semibold tracking-tight text-neutral-900">4月10日</span>
+              <span id="detailTopicTag" class="text-xs text-neutral-400 font-medium">週五 · 累積 2 則日常對話</span>
+            </div>
+          </div>
+
+          <h2 id="detailNoteTitle" class="text-base font-medium text-neutral-800">和小安去看當代藝術展</h2>
+
+          <!-- Pure Flowing Paragraphs -->
+          <div id="detailNoteParagraphs" class="text-[15px] text-neutral-700 leading-loose space-y-4 select-text">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Same-Event Cross-Note Link Pill -->
+          <div id="relatedDayNotesWrap" class="pt-4 border-t border-neutral-100 space-y-2">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Inline Preview Drawer -->
+        <div id="noteActionDrawer" class="hidden rounded-2xl border border-neutral-200 bg-neutral-50/60 p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-medium text-neutral-800">
+              <span>修改筆記片段：</span>
+              <span id="selectedClaimBadge" class="text-neutral-500 ml-1"></span>
+            </div>
+            <button id="btnCloseInlineCorrect" class="text-neutral-400 hover:text-neutral-700 text-xs">✕</button>
+          </div>
+
+          <div id="sourceTraceBody" class="text-xs text-neutral-500 bg-white p-2.5 rounded-xl border border-neutral-100"></div>
+          <div id="presetCorrectionsBar" class="flex flex-wrap gap-1.5"></div>
+
+          <textarea id="correctionInputText" rows="2" class="w-full border border-neutral-200 rounded-xl p-2.5 text-xs text-neutral-800 bg-white focus:outline-none focus:border-neutral-400" placeholder="輸入想修改的內容..."></textarea>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs text-neutral-500">
+              <span>變更日期：</span>
+              <input type="date" id="correctionValidFrom" value="2026-04-04" class="border border-neutral-200 rounded-lg px-2 py-1 text-xs bg-white">
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="btnJumpToChatForCorrection" class="bg-white border border-neutral-200 hover:bg-neutral-100 text-neutral-700 text-xs font-medium px-3.5 py-1.5 rounded-full transition">
+                回聊天室跟 Mori 說
+              </button>
+              <button id="btnGeneratePreview" class="bg-[#262626] hover:bg-neutral-700 text-white text-xs font-medium px-4 py-1.5 rounded-full transition">
+                預覽修改
+              </button>
+            </div>
+          </div>
+
+          <div id="clarificationBox" class="hidden bg-amber-50/90 border border-amber-200 rounded-xl p-3 text-xs space-y-2">
+            <p id="clarificationPrompt" class="text-amber-800"></p>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="clarifyNewValue" type="text" placeholder="新內容（如：4 月 12 日）" class="border border-amber-300 rounded-lg px-2.5 py-1 bg-white">
+              <input id="clarifyValidFrom" type="date" value="2026-04-04" class="border border-amber-300 rounded-lg px-2.5 py-1 bg-white">
+            </div>
+            <button id="btnSubmitClarification" class="bg-neutral-900 text-white text-xs px-3 py-1 rounded-full">確認補充</button>
+          </div>
+
+          <div id="previewContainer" class="hidden rounded-xl border border-neutral-200 bg-white p-3 space-y-2 text-xs"></div>
+
+          <div id="confirmActionsRow" class="hidden flex items-center justify-end gap-2">
+            <button id="btnCancelCorrection" class="bg-white border border-neutral-200 text-neutral-600 text-xs px-3.5 py-1.5 rounded-full">取消</button>
+            <button id="btnConfirmCorrection" class="bg-[#262626] text-white text-xs px-4 py-1.5 rounded-full">確認更新</button>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- PAGE 3: 👤 我的 (User Profile, Long-Term Preferences & Relationships) -->
+    <!-- =================================================================== -->
+    <main id="pageMy" class="hidden flex-1 overflow-y-auto custom-scroll px-8 sm:px-14 py-6 space-y-6 bg-white">
+
+      <!-- User Profile Card -->
+      <div class="flex items-center justify-between border-b border-neutral-100 pb-5">
+        <div class="flex items-center gap-3.5">
+          <div class="w-12 h-12 rounded-full bg-neutral-900 text-white flex items-center justify-center font-semibold text-base">
+            我
+          </div>
+          <div>
+            <h1 class="font-semibold text-base text-neutral-900">個人檔案與長期偏好</h1>
+            <p class="text-xs text-neutral-400 mt-0.5">長期習慣、喜好與人際關係的示範資料</p>
+          </div>
+        </div>
+        <button id="resetScenarioBtn" class="text-xs border border-neutral-200 hover:bg-neutral-50 text-neutral-600 px-3.5 py-1.5 rounded-full font-medium transition">
+          ↺ 重置對話
+        </button>
+      </div>
+
+      <!-- Section 1: Long-Term Personal Preferences & Relationships (Distinct from single-day Notes!) -->
+      <div class="space-y-3">
+        <div class="text-xs font-medium text-neutral-400">長期喜好、朋友關係與每週固定作息</div>
+        <div id="personalMemoryCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Section 2: Past Changes & Correction History -->
+      <div class="space-y-3 pt-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-neutral-400">曾經修改或更正過的紀錄</span>
+          <span id="dbVersionBadge" class="text-xs text-neutral-400">0 次修正</span>
+        </div>
+        <div id="userRevisionTimeline" class="space-y-2.5 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Section 3: Lightweight User Preference / Topic Switcher -->
+      <div class="pt-4 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-500">
+        <span>切換體驗的日常對話主題：</span>
+        <select id="scenarioSelect" class="bg-neutral-50 text-neutral-800 font-medium px-3 py-1.5 rounded-full border border-neutral-200 focus:outline-none">
+          <option value="exhibition">週末看展與海邊散步</option>
+          <option value="coffee">朋友與個人飲料習慣</option>
+          <option value="course">每週三人工智慧固定課表</option>
+        </select>
+      </div>
+
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- MODAL: SENTENCE CLICK -> SOURCE INFO & CONFIRM JUMP BACK TO CHAT    -->
+    <!-- =================================================================== -->
+    <div id="jumpConfirmModal" class="hidden absolute inset-0 z-40 bg-black/25 backdrop-blur-[1px] flex items-center justify-center p-4">
+      <div class="bg-white border border-neutral-200 rounded-3xl max-w-sm w-full p-5 shadow-xl space-y-4 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-semibold text-sm text-neutral-900">對話來源紀錄</span>
+          <span id="modalSourceTime" class="text-neutral-400 font-mono">4月1日 10:01</span>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-neutral-400">這段內容整理自當時的對話：</div>
+          <div id="modalSourceQuote" class="p-3.5 rounded-2xl bg-neutral-100 text-neutral-800 leading-relaxed font-medium">
+            「我跟小安約好 4 月 10 日要一起去看當代藝術展」
+          </div>
+        </div>
+
+        <div class="text-neutral-500">要跳轉回當時的聊天室位置查看前後文嗎？</div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="btnCancelJumpModal" class="px-4 py-1.5 rounded-full border border-neutral-200 text-neutral-600 hover:bg-neutral-50 font-medium transition">
+            留在本頁
+          </button>
+          <button id="btnConfirmJumpModal" class="px-4 py-1.5 rounded-full bg-[#262626] hover:bg-neutral-700 text-white font-medium transition">
+            確認跳轉至聊天室
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- CUSTOM RIGHT-CLICK CONTEXT MENU FOR SELECTED TEXT IN NOTES          -->
+    <!-- =================================================================== -->
+    <div id="selectionContextMenu" class="hidden fixed z-50 bg-[#262626] text-white rounded-2xl shadow-xl py-1.5 px-1.5 text-xs min-w-[180px] border border-neutral-700">
+      <div id="contextMenuSelectedPreview" class="px-3 py-1 text-[11px] text-neutral-400 truncate max-w-[200px] border-b border-neutral-700/80 mb-1">
+        已選取文字
+      </div>
+      <button id="btnContextChatCorrect" class="w-full text-left px-3 py-2 rounded-xl hover:bg-neutral-700/80 transition flex items-center gap-2 font-medium">
+        <span>透過聊天更正這段內容</span>
+      </button>
+      <button id="btnContextInlinePreview" class="w-full text-left px-3 py-2 rounded-xl hover:bg-neutral-700/80 transition flex items-center gap-2 text-neutral-300">
+        <span>在此頁預覽修改差異</span>
+      </button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- BOTTOM NAVIGATION BAR (💬 聊天 | 📖 筆記 | 👤 我的)                   -->
+    <!-- =================================================================== -->
+    <nav class="border-t border-neutral-100 bg-white py-3.5 px-8 flex items-center justify-around text-xs font-medium shrink-0">
+      <button id="bottomNavChat" class="flex items-center gap-2 px-5 py-1.5 rounded-full text-neutral-900 font-semibold transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>聊天</span>
+      </button>
+
+      <button id="bottomNavNotes" class="flex items-center gap-2 px-5 py-1.5 rounded-full text-neutral-400 hover:text-neutral-700 transition relative">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+        </svg>
+        <span>筆記</span>
+        <span id="noteUpdateDot" class="hidden w-1.5 h-1.5 rounded-full bg-neutral-900 absolute top-1.5 right-3"></span>
+      </button>
+
+      <button id="bottomNavMy" class="flex items-center gap-2 px-5 py-1.5 rounded-full text-neutral-400 hover:text-neutral-700 transition">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+          <circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>我的</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- Minimalist Toast Notification -->
+  <div id="toastBanner" class="hidden fixed bottom-6 right-6 z-50 max-w-xs bg-[#262626] text-white px-4 py-3 rounded-2xl shadow-lg flex items-start gap-2.5 text-xs">
+    <span id="toastIcon" class="font-bold">✓</span>
+    <div class="flex-1">
+      <div id="toastTitle" class="font-medium">已完成</div>
+      <div id="toastMsg" class="text-neutral-300 mt-0.5 leading-relaxed"></div>
+    </div>
+    <button id="closeToastBtn" class="text-neutral-400 hover:text-white">✕</button>
+  </div>
+
+  <script>
+    // =========================================================================
+    // DATA MODEL & HYBRID RETRIEVAL ENGINE
+    // =========================================================================
+
+    function createInitialState(scenarioKey) {
+      if (scenarioKey === 'exhibition') {
+        return {
+          scenarioKey: 'exhibition',
+          title: '週末看展與海邊散步',
+          sessionsLoaded: 2,
+          queryDate: '2026-04-05',
+          conversations: [
+            { id: 'S01', started_at: '2026-04-01 10:00:00' },
+            { id: 'S02', started_at: '2026-04-02 15:20:00' }
+          ],
+          messages: [
+            { id: 'U01', session_id: 'S01', role: 'user', text: '我最近好想出去玩，跟小安約好 4 月 10 日要一起去看當代藝術展', sent_at: '4月1日 10:01' },
+            { id: 'A01', session_id: 'S01', role: 'assistant', text: '想出去走走很不錯啊！你們決定好 4 月 10 日那天要在哪裡集合了嗎？', sent_at: '4月1日 10:01' },
+            { id: 'U07', session_id: 'S02', role: 'user', text: '看展那天我們約在展館入口集合！不過門票票價我還要再查一下是多少錢', sent_at: '今天 15:20' },
+            { id: 'A02', session_id: 'S02', role: 'assistant', text: '好呀，已經幫你記在 4 月 10 日的筆記裡了，門票票價等你查到再跟我說！', sent_at: '今天 15:20' }
+          ],
+          session3Messages: [
+            { id: 'U13', session_id: 'S03', role: 'user', text: '看完展我們傍晚還想順便去附近的海邊放空散步，不想跑太遠', sent_at: '今天 20:10' },
+            { id: 'A03', session_id: 'S03', role: 'assistant', text: '聽起來是很舒服的半日行程！已經幫你把傍晚去海邊散步也接續寫進 4 月 10 日那天的筆記裡囉。', sent_at: '今天 20:10' }
+          ],
+          memories: [
+            {
+              id: 'M01_v1', logical_id: 'L_EXH_DATE', version: 1, category: 'event', topic_id: '近期約定',
+              subject_id: '我與小安', event_id: 'E_EXH', relation: '看當代藝術展日期', value: '4 月 10 日',
+              modality: '已確定', status: 'current', valid_from: '2026-04-01', valid_to: null, recorded_at: '4月1日 10:01'
+            },
+            {
+              id: 'M02_v1', logical_id: 'L_EXH_COMP', version: 1, category: 'profile', topic_id: '人際關係',
+              subject_id: '小安', event_id: 'E_EXH', relation: '常一起看展與出遊的好友', value: '小安（看展與週末出遊夥伴）',
+              modality: '長期關係', status: 'current', valid_from: '2026-04-01', valid_to: null, recorded_at: '4月1日 10:01'
+            },
+            {
+              id: 'M03_v1', logical_id: 'L_EXH_LOC', version: 1, category: 'profile', topic_id: '出遊偏好',
+              subject_id: '我', event_id: 'E_EXH', relation: '休閒放鬆偏好', value: '喜歡看藝術展、去海邊放空且不想跑太遠',
+              modality: '長期偏好', status: 'current', valid_from: '2026-04-02', valid_to: null, recorded_at: '今天 15:20'
+            },
+            {
+              id: 'M04_v1', logical_id: 'L_EXH_PRICE', version: 1, category: 'event', topic_id: '待確認事項',
+              subject_id: '當代藝術展', event_id: 'E_EXH', relation: '門票票價', value: '待確認（尚未查明金額）',
+              modality: '待確認', status: 'current', valid_from: '2026-04-02', valid_to: null, recorded_at: '今天 15:20'
+            }
+          ],
+          memory_sources: [
+            { memory_id: 'M01_v1', message_id: 'U01' },
+            { memory_id: 'M02_v1', message_id: 'U01' },
+            { memory_id: 'M03_v1', message_id: 'U07' },
+            { memory_id: 'M04_v1', message_id: 'U07' }
+          ],
+          notes: [
+            { note_id: 'N01', event_date: '2026-04-10', display_date: '4月10日', weekday: '週五', day_num: 10, topic_id: '週末出遊', title: '和小安去看當代藝術展' },
+            { note_id: 'N02', event_date: '2026-04-09', display_date: '4月9日', weekday: '週四', day_num: 9, topic_id: '行前準備', title: '看展前一晚的行前準備' }
+          ],
+          note_claims: [
+            { claim_id: 'C01', note_id: 'N01', paragraph_no: 1, sentence_no: 1, sentence: '約好 4 月 10 日和小安一起去看當代藝術展，當天在展館入口集合。', version: 1 },
+            { claim_id: 'C02', note_id: 'N01', paragraph_no: 1, sentence_no: 2, sentence: '展覽的門票票價還要再查一下是多少錢。', version: 1 },
+            { claim_id: 'C03', note_id: 'N02', paragraph_no: 1, sentence_no: 1, sentence: '為了準備 4 月 10 日和小安去看當代藝術展，記得先充好相機電池並確認交通路線。', version: 1 }
+          ],
+          claim_refs: [
+            { claim_id: 'C01', memory_id: 'M01_v1' },
+            { claim_id: 'C01', memory_id: 'M02_v1' },
+            { claim_id: 'C01', memory_id: 'M03_v1' },
+            { claim_id: 'C02', memory_id: 'M04_v1' },
+            { claim_id: 'C03', memory_id: 'M01_v1' },
+            { claim_id: 'C03', memory_id: 'M02_v1' }
+          ],
+          revisions: [],
+          memory_recurrences: [],
+          quickQuestions: [
+            { label: '問目前看展是哪天？', text: '我們看展現在是約哪一天？在哪裡集合？', mode: 'current' },
+            { label: '問原本一開始約哪天？', text: '我們原本一開始約好哪一天去看展？', mode: 'original' },
+            { label: '問看展同行者是誰？', text: '這次一起去看展的同行者是誰？', mode: 'current' },
+            { label: '問展覽門票多少錢？', text: '當代藝術展的門票票價是多少錢？', mode: 'current' }
+          ],
+          presetCorrections: [
+            {
+              label: '改期到 4 月 12 日',
+              claimId: 'C01',
+              text: '因為週末臨時有事，4 月 4 日決定把看展日期改為 4 月 12 日，同行者跟集合地點不變。',
+              validFrom: '2026-04-04'
+            },
+            {
+              label: '只把句子寫簡短一點',
+              claimId: 'C01',
+              text: '幫我把句子寫簡短一點就好，日期 4 月 10 日、小安與展館入口都沒錯。',
+              validFrom: '2026-04-01'
+            }
+          ]
+        };
+      }
+
+      if (scenarioKey === 'coffee') {
+        return {
+          scenarioKey: 'coffee',
+          title: '朋友與個人飲料偏好',
+          sessionsLoaded: 2,
+          queryDate: '2026-04-05',
+          conversations: [
+            { id: 'S01', started_at: '2026-04-01 09:00:00' },
+            { id: 'S02', started_at: '2026-04-02 14:00:00' }
+          ],
+          messages: [
+            { id: 'U01', session_id: 'S01', role: 'user', text: '每次聚會小安都固定喝美式咖啡，我今天下午陪他去買咖啡，我自己其實都喝無糖烏龍茶', sent_at: '4月1日 09:02' },
+            { id: 'A01', session_id: 'S01', role: 'assistant', text: '原來如此！已經幫你記下飲料偏好了，下次聚會點飲料時就不怕忘記囉。', sent_at: '4月1日 09:02' },
+            { id: 'U05', session_id: 'S02', role: 'user', text: '4 月 11 日部門聚餐我們要順便幫大家訂飲料，另外我 4 月 10 日要去看展', sent_at: '4月2日 14:05' },
+            { id: 'A02', session_id: 'S02', role: 'assistant', text: '好呀，我把 4 月 11 日聚會訂飲料跟 4 月 10 日看展都記進日曆筆記裡了！', sent_at: '4月2日 14:05' }
+          ],
+          session3Messages: [
+            { id: 'U09', session_id: 'S03', role: 'user', text: '幫我確認一下飲食筆記跟聚會安排寫得對不對', sent_at: '4月3日 16:00' },
+            { id: 'A03', session_id: 'S03', role: 'assistant', text: '你可以點底下的「筆記」或「我的」切過去看看，如果有記錯的地方直接反白按右鍵就能告訴我！', sent_at: '4月3日 16:00' }
+          ],
+          memories: [
+            {
+              id: 'M07_v1', logical_id: 'L_COFFEE_PREF', version: 1, category: 'profile', topic_id: '飲食喜好',
+              subject_id: '我 (系統誤記)', event_id: 'E_DRINK', relation: '日常咖啡習慣', value: '習慣喝美式咖啡',
+              modality: '長期偏好', status: 'current', valid_from: '2026-04-01', valid_to: null, recorded_at: '4月1日 09:02'
+            },
+            {
+              id: 'M08_v1', logical_id: 'L_TEA_PREF', version: 1, category: 'profile', topic_id: '飲食喜好',
+              subject_id: '我', event_id: 'E_DRINK', relation: '平常喝的茶飲', value: '固定喝無糖烏龍茶',
+              modality: '長期偏好', status: 'current', valid_from: '2026-04-01', valid_to: null, recorded_at: '4月1日 09:02'
+            },
+            {
+              id: 'M09_v1', logical_id: 'L_EXH_DATE2', version: 1, category: 'event', topic_id: '近期約定',
+              subject_id: '我', event_id: 'E_EXH2', relation: '看展日期', value: '4 月 10 日',
+              modality: '已確定', status: 'current', valid_from: '2026-04-02', valid_to: null, recorded_at: '4月2日 14:05'
+            }
+          ],
+          memory_sources: [
+            { memory_id: 'M07_v1', message_id: 'U01' },
+            { memory_id: 'M08_v1', message_id: 'U01' },
+            { memory_id: 'M09_v1', message_id: 'U05' }
+          ],
+          notes: [
+            { note_id: 'N11', event_date: '2026-04-01', display_date: '4月1日', weekday: '週三', day_num: 1, topic_id: '日常紀錄', title: '下午陪小安去買咖啡' },
+            { note_id: 'N12', event_date: '2026-04-11', display_date: '4月11日', weekday: '週六', day_num: 11, topic_id: '聚餐備忘', title: '部門聚餐飲料清單與看展行程' }
+          ],
+          note_claims: [
+            { claim_id: 'C11', note_id: 'N11', paragraph_no: 1, sentence_no: 1, sentence: '日常喜歡喝美式咖啡，平時也會點無糖烏龍茶。', version: 1 },
+            { claim_id: 'C18', note_id: 'N12', paragraph_no: 1, sentence_no: 1, sentence: '聚餐時記得替自己點一杯美式咖啡。', version: 1 },
+            { claim_id: 'C21', note_id: 'N12', paragraph_no: 1, sentence_no: 2, sentence: '另外前一天 4 月 10 日已經排好要去看展。', version: 1 }
+          ],
+          claim_refs: [
+            { claim_id: 'C11', memory_id: 'M07_v1' },
+            { claim_id: 'C11', memory_id: 'M08_v1' },
+            { claim_id: 'C18', memory_id: 'M07_v1' },
+            { claim_id: 'C21', memory_id: 'M09_v1' }
+          ],
+          revisions: [],
+          memory_recurrences: [],
+          quickQuestions: [
+            { label: '問誰喜歡喝美式咖啡？', text: '請問喜歡喝美式咖啡的是誰？我自己喜歡喝什麼？', mode: 'current' },
+            { label: '問我以前喜歡喝咖啡嗎？', text: '我以前在 4 月 1 日的時候喜歡喝美式咖啡嗎？', mode: 'original' },
+            { label: '問聚會要幫誰點咖啡？', text: '聚會訂飲料的時候，美式咖啡是要幫誰點的？', mode: 'current' },
+            { label: '問看展是哪一天？', text: '請問我看展的日期是哪一天？', mode: 'current' }
+          ],
+          presetCorrections: [
+            {
+              label: '更正為小安喜歡喝咖啡（理解錯誤）',
+              claimId: 'C11',
+              text: '你記錯人了！當時原話是說小安固定喝美式咖啡，我只是陪他去買，我自己都喝無糖烏龍茶。',
+              validFrom: '2026-04-01'
+            }
+          ]
+        };
+      }
+
+      return {
+        scenarioKey: 'course',
+        title: '每週三人工智慧課程',
+        sessionsLoaded: 2,
+        queryDate: '2026-04-15',
+        conversations: [
+          { id: 'S01', started_at: '2026-04-01 08:30:00' },
+          { id: 'S02', started_at: '2026-04-03 18:00:00' }
+        ],
+        messages: [
+          { id: 'U01', session_id: 'S01', role: 'user', text: '這學期從 4 月 1 日開始，我每週三下午兩點都會去理工大樓上人工智慧課程', sent_at: '4月1日 08:31' },
+          { id: 'A01', session_id: 'S01', role: 'assistant', text: '好的，已經幫你記下每週三下午兩點的人工智慧課囉！', sent_at: '4月1日 08:31' },
+          { id: 'U04', session_id: 'S02', role: 'user', text: '人工智慧課我們這組是跟小安同組做期中專題，教室在理工大樓 B204', sent_at: '4月3日 18:02' },
+          { id: 'A02', session_id: 'S02', role: 'assistant', text: '收到！已把同組夥伴小安跟教室 B204 補充進課表筆記了。', sent_at: '4月3日 18:02' }
+        ],
+        session3Messages: [
+          { id: 'U08', session_id: 'S03', role: 'user', text: '幫我整理一下目前的每週固定課表與專題筆記', sent_at: '4月8日 20:00' },
+          { id: 'A03', session_id: 'S03', role: 'assistant', text: '已經幫你整理好囉！可以點下方「筆記」查看。', sent_at: '4月8日 20:00' }
+        ],
+        memories: [
+          {
+            id: 'M21_v1', logical_id: 'L_AI_CLASS', version: 1, category: 'profile', topic_id: '每週固定作息',
+            subject_id: '我', event_id: 'E_AICLASS', relation: '每週固定課程', value: '每週三下午 14:00 人工智慧課',
+            modality: '每週重複', status: 'current', valid_from: '2026-04-01', valid_to: null, recorded_at: '4月1日 08:31'
+          },
+          {
+            id: 'M22_v1', logical_id: 'L_AI_ROOM', version: 1, category: 'profile', topic_id: '人際與常去地點',
+            subject_id: '我與小安', event_id: 'E_AICLASS', relation: '上課教室與專題夥伴', value: '理工大樓 B204（與小安同組）',
+            modality: '長期資訊', status: 'current', valid_from: '2026-04-03', valid_to: null, recorded_at: '4月3日 18:02'
+          }
+        ],
+        memory_sources: [
+          { memory_id: 'M21_v1', message_id: 'U01' },
+          { memory_id: 'M22_v1', message_id: 'U04' }
+        ],
+        notes: [
+          { note_id: 'N21', event_date: '2026-04-08', display_date: '4月8日', weekday: '週三', day_num: 8, topic_id: '課堂紀錄', title: '下午去理工大樓 B204 上人工智慧課' },
+          { note_id: 'N22', event_date: '2026-04-15', display_date: '4月15日', weekday: '週三', day_num: 15, topic_id: '專題討論', title: '和小安討論人工智慧期中專題' }
+        ],
+        note_claims: [
+          { claim_id: 'C31', note_id: 'N21', paragraph_no: 1, sentence_no: 1, sentence: '這學期每週三下午兩點固定到理工大樓 B204 上人工智慧課程。', version: 1 },
+          { claim_id: 'C32', note_id: 'N22', paragraph_no: 1, sentence_no: 1, sentence: '每週三下午的人工智慧課和同組的小安一起留下來討論期中專題。', version: 1 }
+        ],
+        claim_refs: [
+          { claim_id: 'C31', memory_id: 'M21_v1' },
+          { claim_id: 'C31', memory_id: 'M22_v1' },
+          { claim_id: 'C32', memory_id: 'M21_v1' },
+          { claim_id: 'C32', memory_id: 'M22_v1' }
+        ],
+        revisions: [],
+        memory_recurrences: [
+          {
+            id: 'REC_01', memory_id: 'M21_v1', frequency: 'WEEKLY', interval_value: 1,
+            weekdays_json: '["WED"]', day_of_month: null, start_date: '2026-04-01', end_date: null, timezone: 'Asia/Taipei'
+          }
+        ],
+        quickQuestions: [
+          { label: '問現在人工智慧是週幾？', text: '請問現在人工智慧課程是每週幾上課？教室在哪裡？', mode: 'current' },
+          { label: '問 4/8 (週三) 那天有課嗎？', text: '請問 2026-04-08 星期三那天下午我有人工智慧課嗎？', mode: 'at_date', dateOverride: '2026-04-08' },
+          { label: '問調課前原本是週幾？', text: '人工智慧課程在調課之前，原本是每週幾上課？', mode: 'original' },
+          { label: '問專題同組隊友是誰？', text: '我人工智慧期中專題是跟誰同一組？', mode: 'current' }
+        ],
+        presetCorrections: [
+          {
+            label: '4/10 起調課改為每週五下午',
+            claimId: 'C31',
+            text: '老師宣布從 4 月 10 日開始，人工智慧課程改到每週五下午 14:00 上課，教室跟分組隊友小安不變。',
+            validFrom: '2026-04-10'
+          }
+        ]
+      };
+    }
+
+    function simpleHash(str) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619) >>> 0;
+      }
+      return 'sha256_' + h.toString(16).padStart(8, '0');
+    }
+
+    function tokenizeChinese(text) {
+      const dict = ['使用者', '小安', '看展', '當代藝術展', '活動日期', '同行者', '集合地點', '展館入口', '展覽票價', '待確認', '4 月 10 日', '4 月 12 日', '美式咖啡', '無糖烏龍茶', '日常飲品偏好', '每週三', '每週五', '人工智慧', '理工大樓', 'B204'];
+      const tokens = [];
+      const clean = text.toLowerCase();
+      dict.forEach(w => {
+        if (clean.includes(w.toLowerCase())) tokens.push(w);
+      });
+      const stripped = clean.replace(/[^\u4e00-\u9fa5a-z0-9]/g, '');
+      for (let i = 0; i < stripped.length - 1; i++) {
+        const bg = stripped.slice(i, i + 2);
+        if (!tokens.includes(bg)) tokens.push(bg);
+      }
+      return tokens.slice(0, 14);
+    }
+
+    function computeSemanticVector(text) {
+      const v = [0.1, 0.1, 0.1, 0.1, 0.1, 0.1];
+      if (/日期|哪天|幾號|4\s*月|時候|原先|原本|改期|星期|每週/.test(text)) v[0] += 0.85;
+      if (/展|藝術|參觀|出遊|活動|門票|票價/.test(text)) v[1] += 0.8;
+      if (/小安|同行|誰|陪|朋友|同組/.test(text)) v[2] += 0.8;
+      if (/地點|哪裡|入口|展館|教室|理工|集合/.test(text)) v[3] += 0.8;
+      if (/咖啡|茶|烏龍|美式|飲料|喝|偏好|點餐/.test(text)) v[4] += 0.9;
+      if (/人工智慧|課|每週|週三|週五|學期/.test(text)) v[5] += 0.85;
+      const norm = Math.sqrt(v.reduce((acc, x) => acc + x * x, 0)) || 1;
+      return v.map(x => Number((x / norm).toFixed(3)));
+    }
+
+    function cosineSim(v1, v2) {
+      let s = 0;
+      for (let i = 0; i < Math.min(v1.length, v2.length); i++) s += v1[i] * v2[i];
+      return Number(Math.max(0, Math.min(1, s)).toFixed(4));
+    }
+
+    function rebuildMemorySearchTable(state) {
+      state.memory_search = state.memories.map(m => {
+        const search_text = `人物：${m.subject_id}；事件：${m.event_id}；關係：${m.relation}；值：${m.value}；語氣：${m.modality}`;
+        const tokens = tokenizeChinese(search_text);
+        const vec = computeSemanticVector(search_text);
+        return {
+          memory_id: m.id,
+          search_text,
+          text_hash: simpleHash(search_text),
+          tokens_json: JSON.stringify(tokens),
+          vector_json: JSON.stringify(vec),
+          embedding_model: 'text-embedding-3-small',
+          dimension: 6,
+          prep_version: 'jieba-v1'
+        };
+      });
+    }
+
+    function runHybridRetrieval(state, queryText, mode, queryDate) {
+      rebuildMemorySearchTable(state);
+      const qTokens = tokenizeChinese(queryText);
+      const qVec = computeSemanticVector(queryText);
+
+      const docs = state.memories.map(m => {
+        const ms = state.memory_search.find(s => s.memory_id === m.id);
+        const tokens = JSON.parse(ms.tokens_json);
+        const vec = JSON.parse(ms.vector_json);
+        return { memory: m, ms, tokens, vec };
+      });
+
+      const N = docs.length || 1;
+      const avgdl = docs.reduce((s, d) => s + d.tokens.length, 0) / N || 1;
+      const k1 = 1.5, b = 0.75;
+
+      docs.forEach(d => {
+        let score = 0;
+        qTokens.forEach(qt => {
+          const df = docs.filter(doc => doc.tokens.includes(qt)).length;
+          const idf = Math.log(1 + (N - df + 0.5) / (df + 0.5));
+          const tf = d.tokens.filter(t => t === qt).length;
+          if (tf > 0) {
+            score += idf * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + b * (d.tokens.length / avgdl))));
+          }
+        });
+        d.bm25 = Number(Math.max(0, score).toFixed(4));
+        d.cosine = cosineSim(qVec, d.vec);
+      });
+
+      const bm25Sorted = [...docs].sort((a, b2) => b2.bm25 - a.bm25 || a.memory.id.localeCompare(b2.memory.id));
+      bm25Sorted.forEach((d, idx) => { d.bm25Rank = idx + 1; });
+
+      const vecSorted = [...docs].sort((a, b2) => b2.cosine - a.cosine || a.memory.id.localeCompare(b2.memory.id));
+      vecSorted.forEach((d, idx) => { d.vecRank = idx + 1; });
+
+      docs.forEach(d => {
+        d.rrfScore = Number((1 / (60 + d.bm25Rank) + 1 / (60 + d.vecRank)).toFixed(5));
+        const m = d.memory;
+        if (m.status === 'corrected') {
+          d.eligible = false;
+        } else if (mode === 'original') {
+          const hasHistorical = state.memories.some(x => x.logical_id === m.logical_id && x.status === 'historical');
+          d.eligible = hasHistorical ? (m.status === 'historical') : (m.status === 'current');
+        } else if (mode === 'at_date') {
+          const fromOk = !m.valid_from || queryDate >= m.valid_from;
+          const toOk = !m.valid_to || queryDate < m.valid_to;
+          d.eligible = fromOk && toOk;
+        } else {
+          d.eligible = (m.status === 'current');
+        }
+      });
+
+      return [...docs].sort((a, b2) => {
+        if (a.eligible !== b2.eligible) return a.eligible ? -1 : 1;
+        return b2.rrfScore - a.rrfScore || a.memory.id.localeCompare(b2.memory.id);
+      });
+    }
+
+    // =========================================================================
+    // STATE & NAVIGATION
+    // =========================================================================
+
+    let appState = createInitialState('exhibition');
+    let currentMethod = 'D';
+    let selectedClaimId = 'C01';
+    let currentOpenedNoteId = 'N01';
+    let pendingJumpMessageId = null;
+    let pendingCorrectionClaimId = null;
+    let selectedTextForCorrection = '';
+    let activePreview = null;
+    let completedRequestIds = new Set();
+    let activePage = 'chat';
+    let chatMode = 'saved';
+    let savedMessages = [];
+    let loadingChat = true;
+    let sendingChat = false;
+    let chatStatusMessage = '';
+    let liveChatMode = 'mock';
+    let pendingChatRequest = null;
+    const chatDrafts = { saved: '', demo: '' };
+    const chatDayFormat = new Intl.DateTimeFormat('zh-TW', {
+      year: 'numeric', month: 'long', day: 'numeric'
+    });
+
+    rebuildMemorySearchTable(appState);
+
+    function showToast(title, msg, icon = '✓') {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastTitle').textContent = title;
+      document.getElementById('toastMsg').textContent = msg;
+      document.getElementById('toastIcon').textContent = icon;
+      banner.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => banner.classList.add('hidden'), 4000);
+    }
+
+    document.getElementById('closeToastBtn').addEventListener('click', () => {
+      document.getElementById('toastBanner').classList.add('hidden');
+    });
+
+    function navigateToPage(pageName) {
+      activePage = pageName;
+      const pages = {
+        chat: document.getElementById('pageChat'),
+        notes: document.getElementById('pageNotes'),
+        my: document.getElementById('pageMy')
+      };
+      const navBtns = {
+        chat: document.getElementById('bottomNavChat'),
+        notes: document.getElementById('bottomNavNotes'),
+        my: document.getElementById('bottomNavMy')
+      };
+
+      Object.keys(pages).forEach(k => {
+        if (k === pageName) {
+          pages[k].classList.remove('hidden');
+          navBtns[k].className = 'flex items-center gap-2 px-5 py-1.5 rounded-full text-neutral-900 font-semibold transition relative';
+        } else {
+          pages[k].classList.add('hidden');
+          navBtns[k].className = 'flex items-center gap-2 px-5 py-1.5 rounded-full text-neutral-400 hover:text-neutral-700 font-medium transition relative';
+        }
+      });
+
+      if (pageName === 'notes') {
+        document.getElementById('noteUpdateDot').classList.add('hidden');
+        if (!currentOpenedNoteId || !appState.notes.some(n => n.note_id === currentOpenedNoteId)) {
+          currentOpenedNoteId = appState.notes[0]?.note_id;
+        }
+      }
+      renderAll();
+    }
+
+    function openNoteDetail(noteId) {
+      currentOpenedNoteId = noteId;
+      document.getElementById('noteActionDrawer').classList.add('hidden');
+      renderNotesPage();
+    }
+
+    // =========================================================================
+    // RENDER FUNCTIONS
+    // =========================================================================
+
+    function renderAll() {
+      rebuildMemorySearchTable(appState);
+      const parts = (appState.queryDate || '2026-04-05').split('-');
+      if (parts.length === 3) {
+        document.getElementById('headerDateLabel').textContent = `${Number(parts[1])}月${Number(parts[2])}日`;
+      }
+      renderChatPage();
+      renderNotesPage();
+      renderMyPage();
+    }
+
+    function renderChatPage() {
+      const container = document.getElementById('chatMessagesContainer');
+      container.innerHTML = '';
+      const savedMode = chatMode === 'saved';
+      const messages = savedMode ? savedMessages : appState.messages;
+      document.getElementById('btnToggleDatePop').classList.toggle('hidden', savedMode);
+      document.getElementById('chatModeLabel').textContent = savedMode
+        ? (liveChatMode === 'gemini' ? '本機聊天 · Gemini AI' : '本機聊天 · 固定回覆')
+        : appState.title + ' · 示範';
+      document.getElementById('btnSwitchChatMode').textContent = savedMode ? '試用示範對話' : '回到本機聊天';
+      document.getElementById('demoPrompts').classList.toggle('hidden', savedMode);
+      document.getElementById('sendChatBtn').disabled = savedMode && (loadingChat || sendingChat);
+      document.getElementById('chatInputBox').disabled = savedMode && sendingChat;
+      const status = document.getElementById('chatStatus');
+      status.textContent = savedMode ? chatStatusMessage : '';
+      status.classList.toggle('hidden', !status.textContent);
+
+      let lastTimeHeader = null;
+      messages.forEach(msg => {
+        const timeLabel = savedMode ? chatDayFormat.format(new Date(msg.sent_at)) : msg.sent_at;
+        if (timeLabel !== lastTimeHeader) {
+          lastTimeHeader = timeLabel;
+          const timeDiv = document.createElement('div');
+          timeDiv.className = 'text-center text-xs text-neutral-400 pt-2 pb-1';
+          timeDiv.textContent = timeLabel;
+          container.appendChild(timeDiv);
+        }
+
+        const isUser = msg.role === 'user';
+        const row = document.createElement('div');
+        row.id = `chat_msg_${msg.id}`;
+
+        if (isUser) {
+          row.className = 'flex justify-end transition-all';
+          row.innerHTML = `
+            <div class="max-w-[78%] bg-[#262626] text-white rounded-2xl rounded-br-sm px-4 py-2.5 text-xs sm:text-sm leading-relaxed break-words"></div>
+          `;
+        } else {
+          row.className = 'flex items-start gap-3.5 transition-all';
+          row.innerHTML = `
+            <div class="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-700 shrink-0 mt-0.5">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M9 10.5c.3-.5.8-.8 1.4-.8s1.1.3 1.4.8"/>
+                <path d="M12.2 10.5c.3-.5.8-.8 1.4-.8s1.1.3 1.4.8"/>
+                <path d="M8.5 14a4.5 4.5 0 0 0 7 0"/>
+              </svg>
+            </div>
+            <div class="flex-1 max-w-[82%] pt-1 text-xs sm:text-sm text-neutral-800 leading-relaxed whitespace-pre-line break-words"></div>
+          `;
+        }
+        row.lastElementChild.textContent = msg.text;
+        container.appendChild(row);
+      });
+      container.scrollTop = container.scrollHeight;
+
+      const qBar = document.getElementById('quickQuestionsBar');
+      qBar.innerHTML = '';
+      appState.quickQuestions.forEach(q => {
+        const btn = document.createElement('button');
+        btn.className = 'text-[11px] bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-200 px-2.5 py-1 rounded-full transition';
+        btn.textContent = q.label;
+        btn.addEventListener('click', () => {
+          if (q.dateOverride) {
+            appState.queryDate = q.dateOverride;
+            document.getElementById('queryDateInput').value = q.dateOverride;
+          }
+          document.getElementById('quickPromptPopover').classList.add('hidden');
+          handleSendChatMessage(q.text, q.mode);
+        });
+        qBar.appendChild(btn);
+      });
+    }
+
+    function getSourceMessageForClaim(claimId) {
+      const refs = appState.claim_refs.filter(cr => cr.claim_id === claimId);
+      for (const r of refs) {
+        const srcLink = appState.memory_sources.find(ms => ms.memory_id === r.memory_id);
+        if (srcLink) {
+          const msg = appState.messages.find(m => m.id === srcLink.message_id);
+          if (msg) return msg;
+        }
+      }
+      return appState.messages[0];
+    }
+
+    function renderNotesPage() {
+      const activeNote = appState.notes.find(n => n.note_id === currentOpenedNoteId) || appState.notes[0];
+      if (activeNote) currentOpenedNoteId = activeNote.note_id;
+
+      const strip = document.getElementById('dateCardsContainer');
+      strip.innerHTML = '';
+      const sortedNotes = [...appState.notes].sort((a, b) => b.event_date.localeCompare(a.event_date));
+
+      sortedNotes.forEach(note => {
+        const isCurrent = note.note_id === currentOpenedNoteId;
+        const claimsCount = appState.note_claims.filter(c => c.note_id === note.note_id).length;
+
+        const pill = document.createElement('button');
+        pill.className = `px-4 py-2 rounded-2xl border text-left transition shrink-0 flex items-center gap-3 ${
+          isCurrent
+            ? 'bg-[#262626] text-white border-[#262626] shadow-xs'
+            : 'bg-white hover:bg-neutral-50 text-neutral-700 border-neutral-200/90'
+        }`;
+        pill.innerHTML = `
+          <div>
+            <div class="text-xs font-semibold">${note.display_date} <span class="font-normal opacity-70">${note.weekday}</span></div>
+            <div class="text-[11px] ${isCurrent ? 'text-neutral-300' : 'text-neutral-400'} truncate max-w-[140px]">${note.title}</div>
+          </div>
+          <span class="w-5 h-5 rounded-full text-[10px] flex items-center justify-center font-medium ${
+            isCurrent ? 'bg-white/20 text-white' : 'bg-neutral-100 text-neutral-500'
+          }">${claimsCount}</span>
+        `;
+        pill.addEventListener('click', () => openNoteDetail(note.note_id));
+        strip.appendChild(pill);
+      });
+
+      const calGrid = document.getElementById('calendarDaysGrid');
+      calGrid.innerHTML = '';
+      for (let pad = 0; pad < 3; pad++) {
+        calGrid.appendChild(document.createElement('div'));
+      }
+      for (let d = 1; d <= 30; d++) {
+        const matchingNote = appState.notes.find(n => n.day_num === d);
+        const isSelectedDay = activeNote && activeNote.day_num === d;
+        const cell = document.createElement('button');
+        cell.className = `h-9 rounded-xl flex flex-col items-center justify-center relative transition ${
+          isSelectedDay
+            ? 'bg-[#262626] text-white font-semibold'
+            : matchingNote
+            ? 'bg-white border border-neutral-200 font-semibold text-neutral-900 hover:border-neutral-800 cursor-pointer'
+            : 'text-neutral-300 cursor-default'
+        }`;
+        cell.innerHTML = `
+          <span>${d}</span>
+          ${matchingNote && !isSelectedDay ? '<span class="w-1 h-1 rounded-full bg-neutral-800 mt-0.5"></span>' : ''}
+        `;
+        if (matchingNote) {
+          cell.addEventListener('click', () => openNoteDetail(matchingNote.note_id));
+        }
+        calGrid.appendChild(cell);
+      }
+
+      if (activeNote) {
+        const claims = appState.note_claims
+          .filter(c => c.note_id === activeNote.note_id)
+          .sort((a, b) => a.paragraph_no - b.paragraph_no || a.sentence_no - b.sentence_no);
+
+        document.getElementById('detailDateBadge').textContent = activeNote.display_date;
+        document.getElementById('detailTopicTag').textContent = `${activeNote.weekday} · 累積 ${claims.length} 則日常對話`;
+        document.getElementById('detailNoteTitle').textContent = activeNote.title;
+
+        const paraWrap = document.getElementById('detailNoteParagraphs');
+        paraWrap.innerHTML = '';
+
+        const pBlock = document.createElement('p');
+        pBlock.className = 'leading-loose';
+
+        claims.forEach(c => {
+          const srcMsg = getSourceMessageForClaim(c.claim_id);
+          const span = document.createElement('span');
+          span.className = 'note-float-sentence mr-1';
+          span.dataset.claimId = c.claim_id;
+          span.innerHTML = `
+            <span>${c.sentence}</span>
+            <span class="hover-date-badge absolute -top-7 left-1 bg-[#262626] text-white text-[11px] px-2.5 py-0.5 rounded-full shadow-sm whitespace-nowrap z-20">
+              ${srcMsg ? srcMsg.sent_at : '近期對話'} 聊到
+            </span>
+          `;
+
+          span.addEventListener('click', (e) => {
+            const sel = window.getSelection();
+            if (sel && sel.toString().trim().length > 0) return;
+            e.stopPropagation();
+            selectedClaimId = c.claim_id;
+            openJumpConfirmModal(c, srcMsg);
+          });
+
+          span.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            selectedClaimId = c.claim_id;
+            const selText = window.getSelection().toString().trim() || c.sentence;
+            selectedTextForCorrection = selText;
+            showSelectionContextMenu(e.clientX, e.clientY, selText, c);
+          });
+
+          pBlock.appendChild(span);
+        });
+
+        paraWrap.appendChild(pBlock);
+
+        const relatedWrap = document.getElementById('relatedDayNotesWrap');
+        const activeMemIds = new Set();
+        claims.forEach(c => {
+          appState.claim_refs.filter(cr => cr.claim_id === c.claim_id).forEach(cr => activeMemIds.add(cr.memory_id));
+        });
+
+        const otherLinkedClaims = appState.note_claims.filter(c => {
+          if (c.note_id === activeNote.note_id) return false;
+          return appState.claim_refs.some(cr => cr.claim_id === c.claim_id && activeMemIds.has(cr.memory_id));
+        });
+
+        if (otherLinkedClaims.length > 0) {
+          relatedWrap.classList.remove('hidden');
+          relatedWrap.innerHTML = `
+            <div class="text-[11px] text-neutral-400">同一件事也出現在其他日期的筆記中（修改時會一併更新）：</div>
+            <div class="space-y-1.5">
+              ${otherLinkedClaims.map(oc => {
+                const otherNote = appState.notes.find(n => n.note_id === oc.note_id);
+                return `
+                  <div data-open-note="${otherNote.note_id}" class="p-3 rounded-2xl bg-neutral-50 hover:bg-neutral-100/80 transition cursor-pointer flex items-center justify-between gap-3 text-xs">
+                    <div class="truncate">
+                      <span class="font-semibold text-neutral-800 mr-2">${otherNote.display_date} · ${otherNote.title}</span>
+                      <span class="text-neutral-500">「${oc.sentence}」</span>
+                    </div>
+                    <span class="text-neutral-400 shrink-0">查看 →</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+          relatedWrap.querySelectorAll('[data-open-note]').forEach(el => {
+            el.addEventListener('click', () => openNoteDetail(el.getAttribute('data-open-note')));
+          });
+        } else {
+          relatedWrap.classList.add('hidden');
+        }
+      }
+
+      const presetBar = document.getElementById('presetCorrectionsBar');
+      presetBar.innerHTML = '';
+      appState.presetCorrections.forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'text-[11px] bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-200 px-2.5 py-1 rounded-full transition';
+        btn.textContent = p.label;
+        btn.addEventListener('click', () => {
+          selectedClaimId = p.claimId;
+          document.getElementById('correctionInputText').value = p.text;
+          if (p.validFrom) document.getElementById('correctionValidFrom').value = p.validFrom;
+          generateCorrectionPreview();
+        });
+        presetBar.appendChild(btn);
+      });
+
+      renderPreviewBox();
+    }
+
+    function openJumpConfirmModal(claim, srcMsg) {
+      pendingJumpMessageId = srcMsg ? srcMsg.id : null;
+      document.getElementById('modalSourceTime').textContent = srcMsg ? srcMsg.sent_at : '對話紀錄';
+      document.getElementById('modalSourceQuote').textContent = srcMsg ? `「${srcMsg.text}」` : `「${claim.sentence}」`;
+      document.getElementById('jumpConfirmModal').classList.remove('hidden');
+    }
+
+    function showSelectionContextMenu(x, y, selText, claim) {
+      const menu = document.getElementById('selectionContextMenu');
+      document.getElementById('contextMenuSelectedPreview').textContent = `選取：「${selText}」`;
+      pendingCorrectionClaimId = claim.claim_id;
+
+      const clampedX = Math.min(x, window.innerWidth - 210);
+      const clampedY = Math.min(y, window.innerHeight - 110);
+      menu.style.left = `${clampedX}px`;
+      menu.style.top = `${clampedY}px`;
+      menu.classList.remove('hidden');
+    }
+
+    window.addEventListener('click', () => {
+      document.getElementById('selectionContextMenu').classList.add('hidden');
+    });
+
+    function renderPreviewBox() {
+      const box = document.getElementById('previewContainer');
+      const actionsRow = document.getElementById('confirmActionsRow');
+      if (!activePreview) {
+        box.classList.add('hidden');
+        actionsRow.classList.add('hidden');
+        return;
+      }
+
+      box.classList.remove('hidden');
+      actionsRow.classList.remove('hidden');
+
+      const p = activePreview;
+      box.innerHTML = `
+        <div class="flex items-center justify-between border-b border-neutral-100 pb-1.5">
+          <span class="font-semibold text-neutral-900">修改預覽（${p.reason}）</span>
+          <span class="text-[11px] text-neutral-400">${p.old_version_new_status}</span>
+        </div>
+        <div class="space-y-2 pt-1">
+          ${p.claimPlans.map(cp => {
+            const nObj = appState.notes.find(n => n.note_id === cp.note_id);
+            return `
+              <div class="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-1">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-medium text-neutral-700">${nObj ? nObj.display_date + ' · ' + nObj.title : cp.claim_id}</span>
+                  <span class="text-neutral-400">${cp.note}</span>
+                </div>
+                <div class="text-neutral-400 line-through">修改前：「${cp.before_sentence}」</div>
+                <div class="text-neutral-900 font-medium">修改後：「${cp.after_sentence}」</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderMyPage() {
+      document.getElementById('dbVersionBadge').textContent = `${appState.revisions.length} 次修正`;
+
+      // Only show long-term profile/habit/relationship memories in "我的" (not single-day schedule items, which belong in "筆記")
+      const grid = document.getElementById('personalMemoryCardsGrid');
+      grid.innerHTML = '';
+      const profileMems = appState.memories.filter(m => m.status === 'current' && m.category === 'profile');
+
+      profileMems.forEach(m => {
+        const srcLink = appState.memory_sources.find(ms => ms.memory_id === m.id);
+        const srcMsg = srcLink ? appState.messages.find(msg => msg.id === srcLink.message_id) : null;
+
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-2xl border border-neutral-200/80 bg-neutral-50/40 hover:bg-neutral-50 transition flex flex-col justify-between space-y-3';
+        card.innerHTML = `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="text-neutral-400 font-medium">${m.topic_id}</span>
+              <span class="px-2 py-0.5 rounded-full bg-neutral-200/70 text-neutral-700 text-[10px] font-medium">${m.modality}</span>
+            </div>
+            <div class="text-xs text-neutral-500 pt-0.5">${m.relation}（${m.subject_id}）</div>
+            <div class="text-sm font-semibold text-neutral-900">${m.value}</div>
+          </div>
+          <div class="pt-2 border-t border-neutral-200/50 flex items-center justify-between text-[11px] text-neutral-400">
+            <span>來自 ${srcMsg ? srcMsg.sent_at : m.recorded_at} 的對話</span>
+            <button data-jump-msg="${srcMsg ? srcMsg.id : ''}" class="text-neutral-700 hover:text-neutral-900 font-medium">查看原話 →</button>
+          </div>
+        `;
+        const jumpBtn = card.querySelector('[data-jump-msg]');
+        if (jumpBtn && srcMsg) {
+          jumpBtn.addEventListener('click', () => {
+            openJumpConfirmModal({ sentence: m.value }, srcMsg);
+          });
+        }
+        grid.appendChild(card);
+      });
+
+      // Render Historical & Corrected Timeline
+      const timeline = document.getElementById('userRevisionTimeline');
+      const nonCurrentMems = appState.memories.filter(m => m.status !== 'current');
+
+      if (nonCurrentMems.length === 0) {
+        timeline.innerHTML = `
+          <div class="p-4 rounded-2xl border border-dashed border-neutral-200 text-neutral-400 text-center">
+            目前還沒有修改紀錄。當你在「筆記」反白文字按右鍵更正後，改期前的舊安排或被更正的紀錄就會保存在這裡！
+          </div>
+        `;
+      } else {
+        timeline.innerHTML = nonCurrentMems.map(oldMem => {
+          const newerMem = appState.memories.find(m => m.logical_id === oldMem.logical_id && m.status === 'current');
+          const isCorrected = oldMem.status === 'corrected';
+          return `
+            <div class="p-3.5 rounded-2xl border border-neutral-200/80 bg-white flex flex-wrap items-center justify-between gap-2">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                    isCorrected ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'
+                  }">${isCorrected ? '已更正的誤記' : `過去的歷史安排 (${oldMem.valid_from} ~ ${oldMem.valid_to})`}</span>
+                  <span class="text-neutral-500 font-medium">${oldMem.relation}</span>
+                </div>
+                <div class="text-neutral-700 pt-1">
+                  <span class="line-through text-neutral-400 mr-2">原紀錄：${oldMem.value}</span>
+                  <span>→ 更新為：<strong class="text-neutral-900">${newerMem ? newerMem.value : ''}</strong></span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // =========================================================================
+    // CORRECTION PREVIEW & COMMIT LOGIC
+    // =========================================================================
+
+    function generateCorrectionPreview(customText, claimIdOverride) {
+      const text = (customText !== undefined ? customText : document.getElementById('correctionInputText').value).trim();
+      const validFromInput = document.getElementById('correctionValidFrom').value;
+      const targetClaimId = claimIdOverride || selectedClaimId;
+      const claim = appState.note_claims.find(c => c.claim_id === targetClaimId) || appState.note_claims[0];
+
+      if (!text) {
+        showToast('請輸入修改內容', '請先填寫你想修改的內容。', '!');
+        return;
+      }
+
+      const isAmbiguousDateChange = /改期|後來變了|改時間/.test(text) && !/\d+\s*月\s*\d+\s*日|週[一二三四五六日]|\d{4}-\d{2}-\d{2}/.test(text);
+      if (isAmbiguousDateChange) {
+        document.getElementById('clarificationBox').classList.remove('hidden');
+        document.getElementById('clarificationPrompt').textContent = '請問新的日期是哪一天？並請確認變更生效日：';
+        return;
+      }
+      document.getElementById('clarificationBox').classList.add('hidden');
+
+      const claimRefs = appState.claim_refs.filter(cr => cr.claim_id === claim.claim_id);
+      const targetMemory = appState.memories.find(m => m.id === claimRefs[0]?.memory_id) || appState.memories[0];
+
+      let reasonLabel = '狀態改變';
+      let operation = 'successor';
+      let newValue = targetMemory.value;
+      let newSubject = targetMemory.subject_id;
+
+      if (/記錯|理解錯|誤記|是小安|非使用者/.test(text)) {
+        reasonLabel = '理解錯誤更正';
+        operation = 'correct';
+        if (appState.scenarioKey === 'coffee') {
+          newSubject = '小安';
+          newValue = '習慣喝美式咖啡（小安的固定偏好）';
+        } else {
+          newValue = text;
+        }
+      } else if (/簡短|措辭|沒錯|維持/.test(text)) {
+        reasonLabel = '措辭調整';
+        operation = 'reword';
+      } else {
+        reasonLabel = '後來狀態改變';
+        operation = 'successor';
+        if (/4\s*月\s*12\s*日|04-12/.test(text)) {
+          newValue = '4 月 12 日';
+        } else if (/每週五|星期五/.test(text)) {
+          newValue = '每週五下午 14:00 人工智慧課';
+        } else {
+          newValue = text;
+        }
+      }
+
+      const effectiveOperation = (currentMethod === 'B' && operation === 'successor') ? 'direct_overwrite_B' : operation;
+      const allDirectClaimIds = appState.claim_refs
+        .filter(cr => cr.memory_id === targetMemory.id)
+        .map(cr => cr.claim_id);
+
+      const claimPlans = allDirectClaimIds.map(cid => {
+        const cObj = appState.note_claims.find(x => x.claim_id === cid);
+        const isSelected = (cid === claim.claim_id);
+
+        if (currentMethod !== 'D' && !isSelected) {
+          return {
+            claim_id: cid,
+            note_id: cObj.note_id,
+            decision: 'skipped_by_method',
+            before_sentence: cObj.sentence,
+            after_sentence: cObj.sentence,
+            note: `未同步更新`
+          };
+        }
+
+        let afterSentence = cObj.sentence;
+        if (appState.scenarioKey === 'exhibition') {
+          if (operation === 'reword' && isSelected) {
+            afterSentence = '4 月 10 日與小安約在展館入口集合看當代藝術展。';
+          } else if (cid === 'C01') {
+            afterSentence = '改為 4 月 12 日和小安一起去看當代藝術展，當天同樣在展館入口集合。';
+          } else if (cid === 'C03') {
+            afterSentence = '為了準備改期到 4 月 12 日和小安去看當代藝術展，記得先充好相機電池並確認交通路線。';
+          }
+        } else if (appState.scenarioKey === 'coffee') {
+          if (cid === 'C11') {
+            afterSentence = '小安日常喜歡喝美式咖啡，自己平時則偏好喝無糖烏龍茶。';
+          } else if (cid === 'C18') {
+            afterSentence = '聚餐時記得替小安點一杯美式咖啡。';
+          }
+        } else if (appState.scenarioKey === 'course') {
+          if (cid === 'C31') {
+            afterSentence = '自 4 月 10 日起，人工智慧課程改為每週五下午兩點到理工大樓 B204 上課。';
+          } else if (cid === 'C32') {
+            afterSentence = '每週五下午的人工智慧課和同組的小安一起留下來討論期中專題。';
+          }
+        }
+
+        return {
+          claim_id: cid,
+          note_id: cObj.note_id,
+          decision: 'rewrite',
+          before_sentence: cObj.sentence,
+          after_sentence: afterSentence,
+          note: isSelected ? '當日筆記更新' : '關聯日期筆記同步更新'
+        };
+      });
+
+      activePreview = {
+        preview_id: 'PRV_' + Math.random().toString(36).substring(2, 6).toUpperCase(),
+        request_id: 'REQ_' + Date.now().toString(36).toUpperCase(),
+        method: currentMethod,
+        target_memory_id: targetMemory.id,
+        logical_id: targetMemory.logical_id,
+        expected_version: targetMemory.version,
+        operation: effectiveOperation,
+        reason: reasonLabel,
+        user_correction_text: text,
+        before: {
+          subject_id: targetMemory.subject_id,
+          relation: targetMemory.relation,
+          value: targetMemory.value,
+          modality: targetMemory.modality,
+          valid_from: targetMemory.valid_from,
+          valid_to: targetMemory.valid_to
+        },
+        after: {
+          subject_id: newSubject,
+          relation: targetMemory.relation,
+          value: newValue,
+          modality: targetMemory.modality,
+          valid_from: validFromInput || targetMemory.valid_from,
+          valid_to: null
+        },
+        old_version_new_status:
+          effectiveOperation === 'correct'
+            ? '舊誤記版本將排除於回答外'
+            : effectiveOperation === 'successor'
+            ? `原安排保留為歷史紀錄（至 ${validFromInput || '2026-04-04'}）`
+            : '維持原時間設定',
+        claimPlans
+      };
+
+      renderPreviewBox();
+    }
+
+    function confirmCorrectionCommit() {
+      if (!activePreview) return;
+      const p = activePreview;
+
+      if (completedRequestIds.has(p.request_id)) {
+        showToast('已處理過此修改', '不會重複寫入相同請求。');
+        return;
+      }
+
+      const targetMem = appState.memories.find(m => m.id === p.target_memory_id);
+      if (!targetMem || targetMem.version !== p.expected_version) {
+        showToast('版本已變動', '請重新預覽後再確認。');
+        return;
+      }
+
+      const newMsgId = 'U' + String(appState.messages.length + 15).padStart(2, '0');
+      const nowStr = '剛剛';
+      appState.messages.push({
+        id: newMsgId,
+        session_id: appState.conversations[appState.conversations.length - 1].id,
+        role: 'user',
+        text: p.user_correction_text,
+        sent_at: nowStr
+      });
+
+      let newMemoryId = targetMem.id;
+
+      if (p.operation === 'reword') {
+        // Keep memory unchanged
+      } else if (p.operation === 'direct_overwrite_B') {
+        targetMem.subject_id = p.after.subject_id;
+        targetMem.value = p.after.value;
+        targetMem.valid_from = p.after.valid_from;
+        appState.memory_sources.push({ memory_id: targetMem.id, message_id: newMsgId });
+      } else {
+        if (p.operation === 'correct') {
+          targetMem.status = 'corrected';
+        } else if (p.operation === 'successor') {
+          targetMem.status = 'historical';
+          targetMem.valid_to = p.after.valid_from;
+        }
+
+        const nextVer = targetMem.version + 1;
+        newMemoryId = `${targetMem.id.split('_v')[0]}_v${nextVer}`;
+        appState.memories.push({
+          id: newMemoryId,
+          logical_id: targetMem.logical_id,
+          version: nextVer,
+          category: targetMem.category,
+          topic_id: targetMem.topic_id,
+          subject_id: p.after.subject_id,
+          event_id: targetMem.event_id,
+          relation: p.after.relation,
+          value: p.after.value,
+          modality: p.after.modality,
+          status: 'current',
+          valid_from: p.after.valid_from,
+          valid_to: null,
+          recorded_at: nowStr
+        });
+        appState.memory_sources.push({ memory_id: newMemoryId, message_id: newMsgId });
+
+        if (appState.scenarioKey === 'course' && appState.memory_recurrences.length > 0) {
+          appState.memory_recurrences[0].end_date = p.after.valid_from;
+          appState.memory_recurrences.push({
+            id: 'REC_0' + (appState.memory_recurrences.length + 1),
+            memory_id: newMemoryId,
+            frequency: 'WEEKLY',
+            interval_value: 1,
+            weekdays_json: '["FRI"]',
+            day_of_month: null,
+            start_date: p.after.valid_from,
+            end_date: null,
+            timezone: 'Asia/Taipei'
+          });
+        }
+      }
+
+      if (appState.scenarioKey === 'exhibition' && p.after.value.includes('12')) {
+        const n01 = appState.notes.find(n => n.note_id === 'N01');
+        if (n01) {
+          n01.event_date = '2026-04-12';
+          n01.display_date = '4月12日';
+          n01.weekday = '週日';
+          n01.day_num = 12;
+        }
+      }
+
+      p.claimPlans.forEach(cp => {
+        if (cp.decision === 'rewrite') {
+          const claimObj = appState.note_claims.find(c => c.claim_id === cp.claim_id);
+          if (claimObj) {
+            claimObj.sentence = cp.after_sentence;
+            claimObj.version += 1;
+          }
+          const refObj = appState.claim_refs.find(cr => cr.claim_id === cp.claim_id && cr.memory_id === p.target_memory_id);
+          if (refObj) refObj.memory_id = newMemoryId;
+        }
+      });
+
+      appState.revisions.push({
+        request_id: p.request_id,
+        before_json: JSON.stringify(p.before),
+        after_json: JSON.stringify(p.after),
+        reason: p.reason,
+        recorded_at: nowStr
+      });
+
+      completedRequestIds.add(p.request_id);
+      window._lastCommittedRequestId = p.request_id;
+
+      appState.messages.push({
+        id: 'A' + String(appState.messages.length + 10).padStart(2, '0'),
+        session_id: appState.conversations[appState.conversations.length - 1].id,
+        role: 'assistant',
+        text: `已經幫你把內容更新為「${p.after.value}」囉！相關的 ${p.claimPlans.filter(x => x.decision === 'rewrite').length} 篇日記也一起調整好了。`,
+        sent_at: nowStr
+      });
+
+      activePreview = null;
+      document.getElementById('correctionInputText').value = '';
+      document.getElementById('noteActionDrawer').classList.add('hidden');
+      renderAll();
+      showToast('已更新完成', '日記與修改紀錄皆已同步！');
+    }
+
+    // =========================================================================
+    // NATURAL CHAT HANDLER
+    // =========================================================================
+
+    function setChatMode(mode) {
+      if (chatMode === mode) return;
+      const input = document.getElementById('chatInputBox');
+      chatDrafts[chatMode] = input.value;
+      chatMode = mode;
+      input.value = chatDrafts[chatMode];
+      document.getElementById('quickPromptPopover').classList.add('hidden');
+      document.getElementById('datePopover').classList.add('hidden');
+      if (mode === 'saved') document.getElementById('chatCorrectionBanner').classList.add('hidden');
+      renderChatPage();
+    }
+
+    async function requestChatMessages(options) {
+      const response = await fetch('/api/chat/messages', options);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message);
+      return data.messages;
+    }
+
+    async function loadChatMode() {
+      try {
+        const response = await fetch('/api/chat/status', { cache: 'no-store' });
+        if (response.ok) {
+          const config = await response.json();
+          liveChatMode = config.mode === 'gemini' ? 'gemini' : 'mock';
+        }
+      } catch (_) {
+        // 舊版後端沒有狀態端點時，仍可正常顯示聊天。
+      }
+      renderChatPage();
+    }
+
+    async function loadSavedChat() {
+      chatStatusMessage = '正在載入聊天紀錄…';
+      renderChatPage();
+      try {
+        savedMessages = await requestChatMessages({ cache: 'no-store' });
+        chatStatusMessage = '';
+      } catch {
+        chatStatusMessage = '聊天紀錄載入失敗。可以重新整理再試一次。';
+      } finally {
+        loadingChat = false;
+        renderChatPage();
+      }
+    }
+
+    async function sendSavedChat(text) {
+      if (loadingChat || sendingChat) return;
+      if (pendingChatRequest?.text !== text) {
+        pendingChatRequest = { text, request_id: crypto.randomUUID() };
+      }
+      sendingChat = true;
+      chatStatusMessage = liveChatMode === 'gemini' ? 'Mori 正在思考並回覆…' : '正在儲存…';
+      renderChatPage();
+      try {
+        const newMessages = await requestChatMessages({
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(pendingChatRequest)
+        });
+        const knownIds = new Set(savedMessages.map(message => message.id));
+        savedMessages.push(...newMessages.filter(message => !knownIds.has(message.id)));
+        pendingChatRequest = null;
+        chatDrafts.saved = '';
+        if (chatMode === 'saved') document.getElementById('chatInputBox').value = '';
+        chatStatusMessage = '';
+      } catch (error) {
+        chatStatusMessage = `${error.message || '傳送失敗。'} 請確認後再重試。`;
+      } finally {
+        sendingChat = false;
+        renderChatPage();
+        if (chatMode === 'saved' && activePage === 'chat') document.getElementById('chatInputBox').focus();
+      }
+    }
+
+    function handleSendChatMessage(customText, forcedMode) {
+      const inputEl = document.getElementById('chatInputBox');
+      const text = (customText !== undefined ? customText : inputEl.value).trim();
+      if (!text) return;
+      if (chatMode === 'saved') {
+        sendSavedChat(text);
+        return;
+      }
+      if (customText === undefined) inputEl.value = '';
+
+      const inCorrectionBanner = !document.getElementById('chatCorrectionBanner').classList.contains('hidden');
+      if (inCorrectionBanner || /改為|改到|記錯|更正/.test(text)) {
+        document.getElementById('chatCorrectionBanner').classList.add('hidden');
+        generateCorrectionPreview(text, pendingCorrectionClaimId || selectedClaimId);
+        if (activePreview) {
+          confirmCorrectionCommit();
+          return;
+        }
+      }
+
+      const userMsgId = 'U' + String(appState.messages.length + 20).padStart(2, '0');
+      const nowStr = '剛剛';
+      appState.messages.push({
+        id: userMsgId,
+        session_id: appState.conversations[appState.conversations.length - 1].id,
+        role: 'user',
+        text,
+        sent_at: nowStr
+      });
+
+      let mode = forcedMode || 'current';
+      if (!forcedMode) {
+        if (/原先|原本|一開始|以前|調課前/.test(text)) mode = 'original';
+        else if (/\d{4}-\d{2}-\d{2}|4\s*月\s*8\s*日/.test(text)) mode = 'at_date';
+      }
+
+      const ranked = runHybridRetrieval(appState, text, mode, appState.queryDate);
+      const validHits = ranked.filter(r => r.eligible);
+
+      let reply = '';
+      if (appState.scenarioKey === 'exhibition') {
+        const dateMem = validHits.find(r => r.memory.logical_id === 'L_EXH_DATE')?.memory
+          || appState.memories.find(m => m.logical_id === 'L_EXH_DATE' && m.status === 'current');
+        const priceMem = appState.memories.find(m => m.logical_id === 'L_EXH_PRICE');
+
+        if (/票價|多少錢|門票/.test(text)) {
+          reply = `當代藝術展的門票票價目前還記著「${priceMem.value}」，等你查到金額再跟我說，我幫你補進筆記！`;
+        } else if (mode === 'original') {
+          const histMem = appState.memories.find(m => m.logical_id === 'L_EXH_DATE' && m.status === 'historical');
+          if (histMem) {
+            reply = `你們原本一開始是約 ${histMem.value} 去看展，後來在 ${histMem.valid_to} 改期成 ${dateMem.value} 囉！`;
+          } else {
+            reply = `目前筆記裡記的看展日期是 ${dateMem.value}（還沒有改期前的舊紀錄）。`;
+          }
+        } else if (/同行|誰/.test(text)) {
+          reply = `這次一起去看當代藝術展的是小安，你們約在展館入口集合！`;
+        } else {
+          reply = `目前記下的看展安排是在 ${dateMem.value}，跟小安約在展館入口集合。`;
+        }
+      } else if (appState.scenarioKey === 'coffee') {
+        const coffeeMem = appState.memories.find(m => m.logical_id === 'L_COFFEE_PREF' && m.status === 'current');
+        const correctedMem = appState.memories.find(m => m.logical_id === 'L_COFFEE_PREF' && m.status === 'corrected');
+        const teaMem = appState.memories.find(m => m.logical_id === 'L_TEA_PREF' && m.status === 'current');
+        const exhMem = appState.memories.find(m => m.logical_id === 'L_EXH_DATE2' && m.status === 'current');
+
+        if (/看展|哪一天/.test(text)) {
+          reply = `你看展的日期一樣是 ${exhMem.value} 喔！`;
+        } else if (mode === 'original') {
+          reply = correctedMem
+            ? `抱歉之前是我記錯了！翻了 4 月 1 日的原話，固定喝美式咖啡的一直都是小安，你自己則是${teaMem.value}。`
+            : `目前還記著你${coffeeMem.value}。`;
+        } else {
+          reply = `習慣喝美式咖啡的是 ${coffeeMem.subject_id}，你自己平常則是${teaMem.value}！`;
+        }
+      } else {
+        const curCourse = appState.memories.find(m => m.logical_id === 'L_AI_CLASS' && m.status === 'current');
+        const histCourse = appState.memories.find(m => m.logical_id === 'L_AI_CLASS' && m.status === 'historical');
+        const roomMem = appState.memories.find(m => m.logical_id === 'L_AI_ROOM' && m.status === 'current');
+
+        if (mode === 'at_date') {
+          reply = `幫你對照了課表週期：2026-04-08（週三）還在調課前，所以那天下午兩點有人工智慧課喔！`;
+        } else if (mode === 'original') {
+          reply = histCourse
+            ? `在 4 月 10 日調課之前，人工智慧課原本是固定在 ${histCourse.value}。`
+            : `目前人工智慧課固定在 ${curCourse.value}。`;
+        } else {
+          reply = `現在人工智慧課程是 ${curCourse.value}，在${roomMem.value}。`;
+        }
+      }
+
+      appState.messages.push({
+        id: 'A' + String(appState.messages.length + 20).padStart(2, '0'),
+        session_id: appState.conversations[appState.conversations.length - 1].id,
+        role: 'assistant',
+        text: reply,
+        sent_at: nowStr
+      });
+
+      renderAll();
+    }
+
+    // =========================================================================
+    // EVENT BINDINGS
+    // =========================================================================
+
+    document.getElementById('bottomNavChat').addEventListener('click', () => navigateToPage('chat'));
+    document.getElementById('bottomNavNotes').addEventListener('click', () => navigateToPage('notes'));
+    document.getElementById('bottomNavMy').addEventListener('click', () => navigateToPage('my'));
+    document.getElementById('btnTopSettings').addEventListener('click', () => navigateToPage('my'));
+
+    document.getElementById('btnViewModeCalendar').addEventListener('click', () => {
+      const wrap = document.getElementById('calendarGridWrap');
+      const isHidden = wrap.classList.contains('hidden');
+      if (isHidden) {
+        wrap.classList.remove('hidden');
+        document.getElementById('btnViewModeCalendar').className = 'px-3 py-1 rounded-full bg-neutral-100 text-neutral-800 font-medium transition';
+        document.getElementById('btnViewModeList').className = 'px-3 py-1 rounded-full text-neutral-400 hover:text-neutral-800 transition';
+      } else {
+        wrap.classList.add('hidden');
+        document.getElementById('btnViewModeList').className = 'px-3 py-1 rounded-full bg-neutral-100 text-neutral-800 font-medium transition';
+        document.getElementById('btnViewModeCalendar').className = 'px-3 py-1 rounded-full text-neutral-400 hover:text-neutral-800 transition';
+      }
+    });
+    document.getElementById('btnViewModeList').addEventListener('click', () => {
+      document.getElementById('calendarGridWrap').classList.add('hidden');
+      document.getElementById('btnViewModeList').className = 'px-3 py-1 rounded-full bg-neutral-100 text-neutral-800 font-medium transition';
+      document.getElementById('btnViewModeCalendar').className = 'px-3 py-1 rounded-full text-neutral-400 hover:text-neutral-800 transition';
+    });
+
+    document.getElementById('btnCancelJumpModal').addEventListener('click', () => {
+      document.getElementById('jumpConfirmModal').classList.add('hidden');
+    });
+    document.getElementById('btnConfirmJumpModal').addEventListener('click', () => {
+      document.getElementById('jumpConfirmModal').classList.add('hidden');
+      setChatMode('demo');
+      navigateToPage('chat');
+      if (pendingJumpMessageId) {
+        setTimeout(() => {
+          const el = document.getElementById(`chat_msg_${pendingJumpMessageId}`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('jump-highlight');
+            setTimeout(() => el.classList.remove('jump-highlight'), 3200);
+          }
+        }, 120);
+      }
+    });
+
+    document.getElementById('btnContextChatCorrect').addEventListener('click', () => {
+      document.getElementById('selectionContextMenu').classList.add('hidden');
+      setChatMode('demo');
+      navigateToPage('chat');
+      document.getElementById('chatCorrectionBanner').classList.remove('hidden');
+      document.getElementById('chatCorrectionQuote').textContent = `「${selectedTextForCorrection}」`;
+      const inputEl = document.getElementById('chatInputBox');
+      inputEl.value = `我想更正筆記裡的「${selectedTextForCorrection}」：改為 4 月 12 日`;
+      inputEl.focus();
+    });
+
+    document.getElementById('btnContextInlinePreview').addEventListener('click', () => {
+      document.getElementById('selectionContextMenu').classList.add('hidden');
+      const drawer = document.getElementById('noteActionDrawer');
+      drawer.classList.remove('hidden');
+      document.getElementById('selectedClaimBadge').textContent = `「${selectedTextForCorrection}」`;
+      const srcMsg = getSourceMessageForClaim(selectedClaimId);
+      document.getElementById('sourceTraceBody').textContent = srcMsg
+        ? `當時原話（${srcMsg.sent_at}）：「${srcMsg.text}」`
+        : '來源對話紀錄';
+      document.getElementById('correctionInputText').focus();
+    });
+
+    document.getElementById('btnCloseInlineCorrect').addEventListener('click', () => {
+      document.getElementById('noteActionDrawer').classList.add('hidden');
+    });
+
+    document.getElementById('btnJumpToChatForCorrection').addEventListener('click', () => {
+      const draft = document.getElementById('correctionInputText').value.trim();
+      setChatMode('demo');
+      navigateToPage('chat');
+      document.getElementById('chatCorrectionBanner').classList.remove('hidden');
+      document.getElementById('chatCorrectionQuote').textContent = `「${selectedTextForCorrection || '選取句子'}」`;
+      const inputEl = document.getElementById('chatInputBox');
+      inputEl.value = draft || `我想更正筆記裡的「${selectedTextForCorrection}」：`;
+      inputEl.focus();
+    });
+
+    document.getElementById('btnCancelChatCorrectionMode').addEventListener('click', () => {
+      document.getElementById('chatCorrectionBanner').classList.add('hidden');
+    });
+
+    document.getElementById('btnToggleDatePop').addEventListener('click', () => {
+      document.getElementById('datePopover').classList.toggle('hidden');
+    });
+
+    document.getElementById('btnToggleQuickPrompts').addEventListener('click', () => {
+      document.getElementById('quickPromptPopover').classList.toggle('hidden');
+    });
+
+    document.getElementById('btnMoreChatMenu').addEventListener('click', () => {
+      document.getElementById('quickPromptPopover').classList.toggle('hidden');
+    });
+
+    document.getElementById('btnSwitchChatMode').addEventListener('click', () => {
+      setChatMode(chatMode === 'saved' ? 'demo' : 'saved');
+    });
+
+    document.getElementById('btnVoiceHint').addEventListener('click', () => {
+      showToast('語音輸入', '已準備好接收語音訊息。', '🎙️');
+    });
+
+    function handleOrganizeNotes() {
+      if (appState.scenarioKey === 'exhibition' && !appState.note_claims.some(c => c.claim_id === 'C04')) {
+        appState.note_claims.push({
+          claim_id: 'C04',
+          note_id: 'N01',
+          paragraph_no: 1,
+          sentence_no: 3,
+          sentence: '看完展傍晚還想順便去附近的海邊放空散步。',
+          version: 1
+        });
+        appState.claim_refs.push({ claim_id: 'C04', memory_id: 'M01_v1' });
+        if (appState.messages.some(m => m.id === 'U13')) {
+          appState.memory_sources.push({ memory_id: 'M01_v1', message_id: 'U13' });
+        }
+      }
+      document.getElementById('noteUpdateDot').classList.remove('hidden');
+      renderAll();
+      showToast('已自動累積至筆記', '點選下方「筆記」即可查看 4 月 10 日累積的完整日記！');
+    }
+
+    document.getElementById('btnAddSession3').addEventListener('click', () => {
+      if (appState.sessionsLoaded >= 3) {
+        showToast('已載入全部對話', '日常對話都已經累積在聊天與筆記中囉！');
+        return;
+      }
+      appState.sessionsLoaded = 3;
+      appState.conversations.push({ id: 'S03', started_at: '2026-04-03 20:00:00' });
+      appState.messages.push(...appState.session3Messages);
+      handleOrganizeNotes();
+      document.getElementById('quickPromptPopover').classList.add('hidden');
+    });
+
+    document.getElementById('sendChatBtn').addEventListener('click', () => handleSendChatMessage());
+    document.getElementById('chatInputBox').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) handleSendChatMessage();
+    });
+
+    document.getElementById('queryDateInput').addEventListener('change', (e) => {
+      appState.queryDate = e.target.value;
+      document.getElementById('datePopover').classList.add('hidden');
+      renderAll();
+    });
+
+    document.getElementById('btnGeneratePreview').addEventListener('click', () => generateCorrectionPreview());
+
+    document.getElementById('btnSubmitClarification').addEventListener('click', () => {
+      const newVal = document.getElementById('clarifyNewValue').value.trim() || '4 月 12 日';
+      const vf = document.getElementById('clarifyValidFrom').value || '2026-04-04';
+      document.getElementById('correctionInputText').value = `確定從 ${vf} 起將日期改為 ${newVal}，同行者與地點不變。`;
+      document.getElementById('correctionValidFrom').value = vf;
+      generateCorrectionPreview();
+    });
+
+    document.getElementById('btnConfirmCorrection').addEventListener('click', confirmCorrectionCommit);
+    document.getElementById('btnCancelCorrection').addEventListener('click', () => {
+      activePreview = null;
+      renderPreviewBox();
+      showToast('已取消修改', '筆記維持原本的內容。', '↩️');
+    });
+
+    document.getElementById('scenarioSelect').addEventListener('change', (e) => {
+      appState = createInitialState(e.target.value);
+      selectedClaimId = appState.note_claims[0]?.claim_id || null;
+      currentOpenedNoteId = appState.notes[0]?.note_id || null;
+      activePreview = null;
+      completedRequestIds.clear();
+      setChatMode('demo');
+      renderAll();
+      showToast('已切換對話主題', `目前為：${appState.title}`);
+    });
+
+    document.getElementById('resetScenarioBtn').addEventListener('click', () => {
+      appState = createInitialState(appState.scenarioKey);
+      selectedClaimId = appState.note_claims[0]?.claim_id || null;
+      currentOpenedNoteId = appState.notes[0]?.note_id || null;
+      activePreview = null;
+      completedRequestIds.clear();
+      renderAll();
+      showToast('已重置示範對話與筆記', '已還原示範資料。');
+    });
+
+    // Initial render
+    renderAll();
+    loadSavedChat();
+    loadChatMode();
+  </script>
+</body>
+</html>

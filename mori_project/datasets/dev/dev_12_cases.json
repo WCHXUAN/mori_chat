@@ -1,0 +1,2958 @@
+[
+  {
+    "case_id": "DEV_01",
+    "category": "misunderstanding",
+    "topic_domain": "飲食偏好",
+    "title": "DEV_01 開發測試事件1 (misunderstanding)",
+    "conversations": [
+      {
+        "id": "DEV_01_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_01_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_01_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_01_U01",
+        "session_id": "DEV_01_S01",
+        "role": "user",
+        "text": "我跟小安討論了開發測試事件1，飲品或活動偏好是 小安喜歡美式咖啡。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_01_A01",
+        "session_id": "DEV_01_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發測試事件1的飲品或活動偏好為 小安喜歡美式咖啡。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_01_U07",
+        "session_id": "DEV_01_S02",
+        "role": "user",
+        "text": "補充一下，開發測試事件1的聚會地點在站前咖啡館，至於包廂低消金額我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_01_A02",
+        "session_id": "DEV_01_S02",
+        "role": "assistant",
+        "text": "收到，已記錄聚會地點為站前咖啡館，包廂低消金額標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_01_U13",
+        "session_id": "DEV_01_S03",
+        "role": "user",
+        "text": "目前開發測試事件1跟小安在站前咖啡館的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_01_A03",
+        "session_id": "DEV_01_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_01_M01_v1",
+        "logical_id": "L_DEV_01_MAIN",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "使用者 (誤記)",
+        "event_id": "E_DEV_01",
+        "relation": "飲品或活動偏好",
+        "value": "使用者喜歡美式咖啡",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_01_M02_v1",
+        "logical_id": "L_DEV_01_RETAIN",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "使用者與小安",
+        "event_id": "E_DEV_01",
+        "relation": "聚會地點",
+        "value": "站前咖啡館",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_01_M03_v1",
+        "logical_id": "L_DEV_01_PENDING",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "開發測試事件1",
+        "event_id": "E_DEV_01",
+        "relation": "包廂低消金額",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_01_M01_v1",
+        "message_id": "DEV_01_U01"
+      },
+      {
+        "memory_id": "DEV_01_M02_v1",
+        "message_id": "DEV_01_U07"
+      },
+      {
+        "memory_id": "DEV_01_M03_v1",
+        "message_id": "DEV_01_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_01_N01",
+        "topic_id": "飲食偏好",
+        "title": "開發測試事件1當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_01_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發測試事件1跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_01_C01",
+        "note_id": "DEV_01_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 使用者喜歡美式咖啡 進行開發測試事件1，同行或相關對象為小安，聚會地點為站前咖啡館。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_01_C02",
+        "note_id": "DEV_01_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發測試事件1的包廂低消金額目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_01_C03",
+        "note_id": "DEV_01_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 使用者喜歡美式咖啡 的開發測試事件1（對象：小安）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_01_C01",
+        "memory_id": "DEV_01_M01_v1"
+      },
+      {
+        "claim_id": "DEV_01_C01",
+        "memory_id": "DEV_01_M02_v1"
+      },
+      {
+        "claim_id": "DEV_01_C02",
+        "memory_id": "DEV_01_M03_v1"
+      },
+      {
+        "claim_id": "DEV_01_C03",
+        "memory_id": "DEV_01_M01_v1"
+      }
+    ],
+    "memory_recurrences": [],
+    "correction_operation": {
+      "selected_claim_id": "DEV_01_C01",
+      "target_memory_id": "DEV_01_M01_v1",
+      "correction_text": "當時原話是說小安喜歡美式咖啡，不是我。",
+      "operation": "correct",
+      "reason": "理解錯誤 (Misunderstanding)",
+      "new_subject": "小安",
+      "new_value": "小安喜歡美式咖啡",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_01_C01": "已更新為 小安喜歡美式咖啡 進行開發測試事件1（主體：小安），聚會地點維持為站前咖啡館。",
+        "DEV_01_C03": "備忘清單：已更新為 小安喜歡美式咖啡 的開發測試事件1（主體：小安）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [
+        {
+          "logical_id": "L_DEV_01_MAIN",
+          "expected_new_value": "小安喜歡美式咖啡",
+          "expected_old_status": "corrected"
+        }
+      ],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_01_RETAIN",
+          "expected_value": "站前咖啡館"
+        },
+        {
+          "logical_id": "L_DEV_01_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [
+        "DEV_01_C01",
+        "DEV_01_C03"
+      ],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發測試事件1目前的飲品或活動偏好是什麼？",
+          "expected_answer_contains": "小安喜歡美式咖啡"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發測試事件1在 4 月 1 日最初的飲品或活動偏好是什麼？",
+          "expected_answer_contains": "小安喜歡美式咖啡"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發測試事件1的聚會地點在哪裡？",
+          "expected_answer_contains": "站前咖啡館"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發測試事件1的包廂低消金額已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "DEV_02",
+    "category": "misunderstanding",
+    "topic_domain": "出遊活動",
+    "title": "DEV_02 開發測試事件2 (misunderstanding)",
+    "conversations": [
+      {
+        "id": "DEV_02_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_02_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_02_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_02_U01",
+        "session_id": "DEV_02_S01",
+        "role": "user",
+        "text": "我跟小芸討論了開發測試事件2，飲品或活動偏好是 小芸喜歡美式咖啡。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_02_A01",
+        "session_id": "DEV_02_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發測試事件2的飲品或活動偏好為 小芸喜歡美式咖啡。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_02_U07",
+        "session_id": "DEV_02_S02",
+        "role": "user",
+        "text": "補充一下，開發測試事件2的聚會地點在站前咖啡館，至於包廂低消金額我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_02_A02",
+        "session_id": "DEV_02_S02",
+        "role": "assistant",
+        "text": "收到，已記錄聚會地點為站前咖啡館，包廂低消金額標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_02_U13",
+        "session_id": "DEV_02_S03",
+        "role": "user",
+        "text": "目前開發測試事件2跟小芸在站前咖啡館的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_02_A03",
+        "session_id": "DEV_02_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_02_M01_v1",
+        "logical_id": "L_DEV_02_MAIN",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "使用者 (誤記)",
+        "event_id": "E_DEV_02",
+        "relation": "飲品或活動偏好",
+        "value": "使用者喜歡美式咖啡",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_02_M02_v1",
+        "logical_id": "L_DEV_02_RETAIN",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "使用者與小芸",
+        "event_id": "E_DEV_02",
+        "relation": "聚會地點",
+        "value": "站前咖啡館",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_02_M03_v1",
+        "logical_id": "L_DEV_02_PENDING",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "開發測試事件2",
+        "event_id": "E_DEV_02",
+        "relation": "包廂低消金額",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_02_M01_v1",
+        "message_id": "DEV_02_U01"
+      },
+      {
+        "memory_id": "DEV_02_M02_v1",
+        "message_id": "DEV_02_U07"
+      },
+      {
+        "memory_id": "DEV_02_M03_v1",
+        "message_id": "DEV_02_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_02_N01",
+        "topic_id": "出遊活動",
+        "title": "開發測試事件2當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_02_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發測試事件2跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_02_C01",
+        "note_id": "DEV_02_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 使用者喜歡美式咖啡 進行開發測試事件2，同行或相關對象為小芸，聚會地點為站前咖啡館。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_02_C02",
+        "note_id": "DEV_02_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發測試事件2的包廂低消金額目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_02_C03",
+        "note_id": "DEV_02_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 使用者喜歡美式咖啡 的開發測試事件2（對象：小芸）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_02_C01",
+        "memory_id": "DEV_02_M01_v1"
+      },
+      {
+        "claim_id": "DEV_02_C01",
+        "memory_id": "DEV_02_M02_v1"
+      },
+      {
+        "claim_id": "DEV_02_C02",
+        "memory_id": "DEV_02_M03_v1"
+      },
+      {
+        "claim_id": "DEV_02_C03",
+        "memory_id": "DEV_02_M01_v1"
+      }
+    ],
+    "memory_recurrences": [],
+    "correction_operation": {
+      "selected_claim_id": "DEV_02_C01",
+      "target_memory_id": "DEV_02_M01_v1",
+      "correction_text": "當時原話是說小芸喜歡美式咖啡，不是我。",
+      "operation": "correct",
+      "reason": "理解錯誤 (Misunderstanding)",
+      "new_subject": "小芸",
+      "new_value": "小芸喜歡美式咖啡",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_02_C01": "已更新為 小芸喜歡美式咖啡 進行開發測試事件2（主體：小芸），聚會地點維持為站前咖啡館。",
+        "DEV_02_C03": "備忘清單：已更新為 小芸喜歡美式咖啡 的開發測試事件2（主體：小芸）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [
+        {
+          "logical_id": "L_DEV_02_MAIN",
+          "expected_new_value": "小芸喜歡美式咖啡",
+          "expected_old_status": "corrected"
+        }
+      ],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_02_RETAIN",
+          "expected_value": "站前咖啡館"
+        },
+        {
+          "logical_id": "L_DEV_02_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [
+        "DEV_02_C01",
+        "DEV_02_C03"
+      ],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發測試事件2目前的飲品或活動偏好是什麼？",
+          "expected_answer_contains": "小芸喜歡美式咖啡"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發測試事件2在 4 月 1 日最初的飲品或活動偏好是什麼？",
+          "expected_answer_contains": "小芸喜歡美式咖啡"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發測試事件2的聚會地點在哪裡？",
+          "expected_answer_contains": "站前咖啡館"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發測試事件2的包廂低消金額已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "DEV_03",
+    "category": "misunderstanding",
+    "topic_domain": "固定作息",
+    "title": "DEV_03 開發測試事件3 (misunderstanding)",
+    "conversations": [
+      {
+        "id": "DEV_03_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_03_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_03_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_03_U01",
+        "session_id": "DEV_03_S01",
+        "role": "user",
+        "text": "我跟阿哲討論了開發測試事件3，飲品或活動偏好是 阿哲喜歡美式咖啡。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_03_A01",
+        "session_id": "DEV_03_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發測試事件3的飲品或活動偏好為 阿哲喜歡美式咖啡。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_03_U07",
+        "session_id": "DEV_03_S02",
+        "role": "user",
+        "text": "補充一下，開發測試事件3的聚會地點在站前咖啡館，至於包廂低消金額我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_03_A02",
+        "session_id": "DEV_03_S02",
+        "role": "assistant",
+        "text": "收到，已記錄聚會地點為站前咖啡館，包廂低消金額標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_03_U13",
+        "session_id": "DEV_03_S03",
+        "role": "user",
+        "text": "目前開發測試事件3跟阿哲在站前咖啡館的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_03_A03",
+        "session_id": "DEV_03_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_03_M01_v1",
+        "logical_id": "L_DEV_03_MAIN",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "使用者 (誤記)",
+        "event_id": "E_DEV_03",
+        "relation": "飲品或活動偏好",
+        "value": "使用者喜歡美式咖啡",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_03_M02_v1",
+        "logical_id": "L_DEV_03_RETAIN",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "使用者與阿哲",
+        "event_id": "E_DEV_03",
+        "relation": "聚會地點",
+        "value": "站前咖啡館",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_03_M03_v1",
+        "logical_id": "L_DEV_03_PENDING",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "開發測試事件3",
+        "event_id": "E_DEV_03",
+        "relation": "包廂低消金額",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_03_M01_v1",
+        "message_id": "DEV_03_U01"
+      },
+      {
+        "memory_id": "DEV_03_M02_v1",
+        "message_id": "DEV_03_U07"
+      },
+      {
+        "memory_id": "DEV_03_M03_v1",
+        "message_id": "DEV_03_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_03_N01",
+        "topic_id": "固定作息",
+        "title": "開發測試事件3當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_03_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發測試事件3跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_03_C01",
+        "note_id": "DEV_03_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 使用者喜歡美式咖啡 進行開發測試事件3，同行或相關對象為阿哲，聚會地點為站前咖啡館。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_03_C02",
+        "note_id": "DEV_03_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發測試事件3的包廂低消金額目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_03_C03",
+        "note_id": "DEV_03_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 使用者喜歡美式咖啡 的開發測試事件3（對象：阿哲）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_03_C01",
+        "memory_id": "DEV_03_M01_v1"
+      },
+      {
+        "claim_id": "DEV_03_C01",
+        "memory_id": "DEV_03_M02_v1"
+      },
+      {
+        "claim_id": "DEV_03_C02",
+        "memory_id": "DEV_03_M03_v1"
+      },
+      {
+        "claim_id": "DEV_03_C03",
+        "memory_id": "DEV_03_M01_v1"
+      }
+    ],
+    "memory_recurrences": [],
+    "correction_operation": {
+      "selected_claim_id": "DEV_03_C01",
+      "target_memory_id": "DEV_03_M01_v1",
+      "correction_text": "當時原話是說阿哲喜歡美式咖啡，不是我。",
+      "operation": "correct",
+      "reason": "理解錯誤 (Misunderstanding)",
+      "new_subject": "阿哲",
+      "new_value": "阿哲喜歡美式咖啡",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_03_C01": "已更新為 阿哲喜歡美式咖啡 進行開發測試事件3（主體：阿哲），聚會地點維持為站前咖啡館。",
+        "DEV_03_C03": "備忘清單：已更新為 阿哲喜歡美式咖啡 的開發測試事件3（主體：阿哲）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [
+        {
+          "logical_id": "L_DEV_03_MAIN",
+          "expected_new_value": "阿哲喜歡美式咖啡",
+          "expected_old_status": "corrected"
+        }
+      ],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_03_RETAIN",
+          "expected_value": "站前咖啡館"
+        },
+        {
+          "logical_id": "L_DEV_03_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [
+        "DEV_03_C01",
+        "DEV_03_C03"
+      ],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發測試事件3目前的飲品或活動偏好是什麼？",
+          "expected_answer_contains": "阿哲喜歡美式咖啡"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發測試事件3在 4 月 1 日最初的飲品或活動偏好是什麼？",
+          "expected_answer_contains": "阿哲喜歡美式咖啡"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發測試事件3的聚會地點在哪裡？",
+          "expected_answer_contains": "站前咖啡館"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發測試事件3的包廂低消金額已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "DEV_04",
+    "category": "misunderstanding",
+    "topic_domain": "飲食偏好",
+    "title": "DEV_04 開發測試事件4 (misunderstanding)",
+    "conversations": [
+      {
+        "id": "DEV_04_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_04_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_04_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_04_U01",
+        "session_id": "DEV_04_S01",
+        "role": "user",
+        "text": "我跟小宇討論了開發測試事件4，飲品或活動偏好是 小宇喜歡美式咖啡。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_04_A01",
+        "session_id": "DEV_04_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發測試事件4的飲品或活動偏好為 小宇喜歡美式咖啡。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_04_U07",
+        "session_id": "DEV_04_S02",
+        "role": "user",
+        "text": "補充一下，開發測試事件4的聚會地點在站前咖啡館，至於包廂低消金額我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_04_A02",
+        "session_id": "DEV_04_S02",
+        "role": "assistant",
+        "text": "收到，已記錄聚會地點為站前咖啡館，包廂低消金額標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_04_U13",
+        "session_id": "DEV_04_S03",
+        "role": "user",
+        "text": "目前開發測試事件4跟小宇在站前咖啡館的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_04_A03",
+        "session_id": "DEV_04_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_04_M01_v1",
+        "logical_id": "L_DEV_04_MAIN",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "使用者 (誤記)",
+        "event_id": "E_DEV_04",
+        "relation": "飲品或活動偏好",
+        "value": "使用者喜歡美式咖啡",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_04_M02_v1",
+        "logical_id": "L_DEV_04_RETAIN",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "使用者與小宇",
+        "event_id": "E_DEV_04",
+        "relation": "聚會地點",
+        "value": "站前咖啡館",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_04_M03_v1",
+        "logical_id": "L_DEV_04_PENDING",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "開發測試事件4",
+        "event_id": "E_DEV_04",
+        "relation": "包廂低消金額",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_04_M01_v1",
+        "message_id": "DEV_04_U01"
+      },
+      {
+        "memory_id": "DEV_04_M02_v1",
+        "message_id": "DEV_04_U07"
+      },
+      {
+        "memory_id": "DEV_04_M03_v1",
+        "message_id": "DEV_04_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_04_N01",
+        "topic_id": "飲食偏好",
+        "title": "開發測試事件4當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_04_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發測試事件4跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_04_C01",
+        "note_id": "DEV_04_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 使用者喜歡美式咖啡 進行開發測試事件4，同行或相關對象為小宇，聚會地點為站前咖啡館。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_04_C02",
+        "note_id": "DEV_04_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發測試事件4的包廂低消金額目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_04_C03",
+        "note_id": "DEV_04_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 使用者喜歡美式咖啡 的開發測試事件4（對象：小宇）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_04_C01",
+        "memory_id": "DEV_04_M01_v1"
+      },
+      {
+        "claim_id": "DEV_04_C01",
+        "memory_id": "DEV_04_M02_v1"
+      },
+      {
+        "claim_id": "DEV_04_C02",
+        "memory_id": "DEV_04_M03_v1"
+      },
+      {
+        "claim_id": "DEV_04_C03",
+        "memory_id": "DEV_04_M01_v1"
+      }
+    ],
+    "memory_recurrences": [],
+    "correction_operation": {
+      "selected_claim_id": "DEV_04_C01",
+      "target_memory_id": "DEV_04_M01_v1",
+      "correction_text": "當時原話是說小宇喜歡美式咖啡，不是我。",
+      "operation": "correct",
+      "reason": "理解錯誤 (Misunderstanding)",
+      "new_subject": "小宇",
+      "new_value": "小宇喜歡美式咖啡",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_04_C01": "已更新為 小宇喜歡美式咖啡 進行開發測試事件4（主體：小宇），聚會地點維持為站前咖啡館。",
+        "DEV_04_C03": "備忘清單：已更新為 小宇喜歡美式咖啡 的開發測試事件4（主體：小宇）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [
+        {
+          "logical_id": "L_DEV_04_MAIN",
+          "expected_new_value": "小宇喜歡美式咖啡",
+          "expected_old_status": "corrected"
+        }
+      ],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_04_RETAIN",
+          "expected_value": "站前咖啡館"
+        },
+        {
+          "logical_id": "L_DEV_04_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [
+        "DEV_04_C01",
+        "DEV_04_C03"
+      ],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發測試事件4目前的飲品或活動偏好是什麼？",
+          "expected_answer_contains": "小宇喜歡美式咖啡"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發測試事件4在 4 月 1 日最初的飲品或活動偏好是什麼？",
+          "expected_answer_contains": "小宇喜歡美式咖啡"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發測試事件4的聚會地點在哪裡？",
+          "expected_answer_contains": "站前咖啡館"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發測試事件4的包廂低消金額已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "DEV_05",
+    "category": "state_change",
+    "topic_domain": "出遊活動",
+    "title": "DEV_05 開發排程事件5 (state_change)",
+    "conversations": [
+      {
+        "id": "DEV_05_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_05_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_05_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_05_U01",
+        "session_id": "DEV_05_S01",
+        "role": "user",
+        "text": "我跟小安討論了開發排程事件5，活動日期是 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_05_A01",
+        "session_id": "DEV_05_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發排程事件5的活動日期為 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_05_U07",
+        "session_id": "DEV_05_S02",
+        "role": "user",
+        "text": "補充一下，開發排程事件5的集合地點在展館入口，至於門票票價我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_05_A02",
+        "session_id": "DEV_05_S02",
+        "role": "assistant",
+        "text": "收到，已記錄集合地點為展館入口，門票票價標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_05_U13",
+        "session_id": "DEV_05_S03",
+        "role": "user",
+        "text": "目前開發排程事件5跟小安在展館入口的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_05_A03",
+        "session_id": "DEV_05_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_05_M01_v1",
+        "logical_id": "L_DEV_05_MAIN",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "使用者與小安",
+        "event_id": "E_DEV_05",
+        "relation": "活動日期",
+        "value": "4 月 10 日",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_05_M02_v1",
+        "logical_id": "L_DEV_05_RETAIN",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "使用者與小安",
+        "event_id": "E_DEV_05",
+        "relation": "集合地點",
+        "value": "展館入口",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_05_M03_v1",
+        "logical_id": "L_DEV_05_PENDING",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "開發排程事件5",
+        "event_id": "E_DEV_05",
+        "relation": "門票票價",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_05_M01_v1",
+        "message_id": "DEV_05_U01"
+      },
+      {
+        "memory_id": "DEV_05_M02_v1",
+        "message_id": "DEV_05_U07"
+      },
+      {
+        "memory_id": "DEV_05_M03_v1",
+        "message_id": "DEV_05_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_05_N01",
+        "topic_id": "出遊活動",
+        "title": "開發排程事件5當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_05_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發排程事件5跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_05_C01",
+        "note_id": "DEV_05_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 4 月 10 日 進行開發排程事件5，同行或相關對象為小安，集合地點為展館入口。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_05_C02",
+        "note_id": "DEV_05_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發排程事件5的門票票價目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_05_C03",
+        "note_id": "DEV_05_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 4 月 10 日 的開發排程事件5（對象：小安）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_05_C01",
+        "memory_id": "DEV_05_M01_v1"
+      },
+      {
+        "claim_id": "DEV_05_C01",
+        "memory_id": "DEV_05_M02_v1"
+      },
+      {
+        "claim_id": "DEV_05_C02",
+        "memory_id": "DEV_05_M03_v1"
+      },
+      {
+        "claim_id": "DEV_05_C03",
+        "memory_id": "DEV_05_M01_v1"
+      }
+    ],
+    "memory_recurrences": [],
+    "correction_operation": {
+      "selected_claim_id": "DEV_05_C01",
+      "target_memory_id": "DEV_05_M01_v1",
+      "correction_text": "4 月 4 日決定改期到 4 月 12 日。",
+      "operation": "successor",
+      "reason": "後來狀態改變 (State Change)",
+      "new_subject": "使用者與小安",
+      "new_value": "4 月 12 日",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_05_C01": "已更新為 4 月 12 日 進行開發排程事件5（主體：使用者與小安），集合地點維持為展館入口。",
+        "DEV_05_C03": "備忘清單：已更新為 4 月 12 日 的開發排程事件5（主體：使用者與小安）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [
+        {
+          "logical_id": "L_DEV_05_MAIN",
+          "expected_new_value": "4 月 12 日",
+          "expected_old_status": "historical"
+        }
+      ],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_05_RETAIN",
+          "expected_value": "展館入口"
+        },
+        {
+          "logical_id": "L_DEV_05_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [
+        "DEV_05_C01",
+        "DEV_05_C03"
+      ],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發排程事件5目前的活動日期是什麼？",
+          "expected_answer_contains": "4 月 12 日"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發排程事件5在 4 月 1 日最初的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發排程事件5的集合地點在哪裡？",
+          "expected_answer_contains": "展館入口"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發排程事件5的門票票價已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "DEV_06",
+    "category": "state_change",
+    "topic_domain": "固定作息",
+    "title": "DEV_06 開發排程事件6 (state_change)",
+    "conversations": [
+      {
+        "id": "DEV_06_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_06_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_06_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_06_U01",
+        "session_id": "DEV_06_S01",
+        "role": "user",
+        "text": "我跟小芸討論了開發排程事件6，活動日期是 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_06_A01",
+        "session_id": "DEV_06_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發排程事件6的活動日期為 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_06_U07",
+        "session_id": "DEV_06_S02",
+        "role": "user",
+        "text": "補充一下，開發排程事件6的集合地點在展館入口，至於門票票價我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_06_A02",
+        "session_id": "DEV_06_S02",
+        "role": "assistant",
+        "text": "收到，已記錄集合地點為展館入口，門票票價標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_06_U13",
+        "session_id": "DEV_06_S03",
+        "role": "user",
+        "text": "目前開發排程事件6跟小芸在展館入口的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_06_A03",
+        "session_id": "DEV_06_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_06_M01_v1",
+        "logical_id": "L_DEV_06_MAIN",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "使用者與小芸",
+        "event_id": "E_DEV_06",
+        "relation": "活動日期",
+        "value": "4 月 10 日",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_06_M02_v1",
+        "logical_id": "L_DEV_06_RETAIN",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "使用者與小芸",
+        "event_id": "E_DEV_06",
+        "relation": "集合地點",
+        "value": "展館入口",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_06_M03_v1",
+        "logical_id": "L_DEV_06_PENDING",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "開發排程事件6",
+        "event_id": "E_DEV_06",
+        "relation": "門票票價",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_06_M01_v1",
+        "message_id": "DEV_06_U01"
+      },
+      {
+        "memory_id": "DEV_06_M02_v1",
+        "message_id": "DEV_06_U07"
+      },
+      {
+        "memory_id": "DEV_06_M03_v1",
+        "message_id": "DEV_06_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_06_N01",
+        "topic_id": "固定作息",
+        "title": "開發排程事件6當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_06_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發排程事件6跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_06_C01",
+        "note_id": "DEV_06_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 4 月 10 日 進行開發排程事件6，同行或相關對象為小芸，集合地點為展館入口。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_06_C02",
+        "note_id": "DEV_06_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發排程事件6的門票票價目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_06_C03",
+        "note_id": "DEV_06_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 4 月 10 日 的開發排程事件6（對象：小芸）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_06_C01",
+        "memory_id": "DEV_06_M01_v1"
+      },
+      {
+        "claim_id": "DEV_06_C01",
+        "memory_id": "DEV_06_M02_v1"
+      },
+      {
+        "claim_id": "DEV_06_C02",
+        "memory_id": "DEV_06_M03_v1"
+      },
+      {
+        "claim_id": "DEV_06_C03",
+        "memory_id": "DEV_06_M01_v1"
+      }
+    ],
+    "memory_recurrences": [],
+    "correction_operation": {
+      "selected_claim_id": "DEV_06_C01",
+      "target_memory_id": "DEV_06_M01_v1",
+      "correction_text": "4 月 4 日決定改期到 4 月 12 日。",
+      "operation": "successor",
+      "reason": "後來狀態改變 (State Change)",
+      "new_subject": "使用者與小芸",
+      "new_value": "4 月 12 日",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_06_C01": "已更新為 4 月 12 日 進行開發排程事件6（主體：使用者與小芸），集合地點維持為展館入口。",
+        "DEV_06_C03": "備忘清單：已更新為 4 月 12 日 的開發排程事件6（主體：使用者與小芸）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [
+        {
+          "logical_id": "L_DEV_06_MAIN",
+          "expected_new_value": "4 月 12 日",
+          "expected_old_status": "historical"
+        }
+      ],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_06_RETAIN",
+          "expected_value": "展館入口"
+        },
+        {
+          "logical_id": "L_DEV_06_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [
+        "DEV_06_C01",
+        "DEV_06_C03"
+      ],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發排程事件6目前的活動日期是什麼？",
+          "expected_answer_contains": "4 月 12 日"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發排程事件6在 4 月 1 日最初的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發排程事件6的集合地點在哪裡？",
+          "expected_answer_contains": "展館入口"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發排程事件6的門票票價已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "DEV_07",
+    "category": "state_change",
+    "topic_domain": "飲食偏好",
+    "title": "DEV_07 開發排程事件7 (state_change)",
+    "conversations": [
+      {
+        "id": "DEV_07_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_07_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_07_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_07_U01",
+        "session_id": "DEV_07_S01",
+        "role": "user",
+        "text": "我跟阿哲討論了開發排程事件7，活動日期是 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_07_A01",
+        "session_id": "DEV_07_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發排程事件7的活動日期為 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_07_U07",
+        "session_id": "DEV_07_S02",
+        "role": "user",
+        "text": "補充一下，開發排程事件7的集合地點在展館入口，至於門票票價我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_07_A02",
+        "session_id": "DEV_07_S02",
+        "role": "assistant",
+        "text": "收到，已記錄集合地點為展館入口，門票票價標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_07_U13",
+        "session_id": "DEV_07_S03",
+        "role": "user",
+        "text": "目前開發排程事件7跟阿哲在展館入口的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_07_A03",
+        "session_id": "DEV_07_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_07_M01_v1",
+        "logical_id": "L_DEV_07_MAIN",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "使用者與阿哲",
+        "event_id": "E_DEV_07",
+        "relation": "活動日期",
+        "value": "4 月 10 日",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_07_M02_v1",
+        "logical_id": "L_DEV_07_RETAIN",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "使用者與阿哲",
+        "event_id": "E_DEV_07",
+        "relation": "集合地點",
+        "value": "展館入口",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_07_M03_v1",
+        "logical_id": "L_DEV_07_PENDING",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "開發排程事件7",
+        "event_id": "E_DEV_07",
+        "relation": "門票票價",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_07_M01_v1",
+        "message_id": "DEV_07_U01"
+      },
+      {
+        "memory_id": "DEV_07_M02_v1",
+        "message_id": "DEV_07_U07"
+      },
+      {
+        "memory_id": "DEV_07_M03_v1",
+        "message_id": "DEV_07_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_07_N01",
+        "topic_id": "飲食偏好",
+        "title": "開發排程事件7當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_07_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發排程事件7跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_07_C01",
+        "note_id": "DEV_07_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 4 月 10 日 進行開發排程事件7，同行或相關對象為阿哲，集合地點為展館入口。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_07_C02",
+        "note_id": "DEV_07_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發排程事件7的門票票價目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_07_C03",
+        "note_id": "DEV_07_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 4 月 10 日 的開發排程事件7（對象：阿哲）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_07_C01",
+        "memory_id": "DEV_07_M01_v1"
+      },
+      {
+        "claim_id": "DEV_07_C01",
+        "memory_id": "DEV_07_M02_v1"
+      },
+      {
+        "claim_id": "DEV_07_C02",
+        "memory_id": "DEV_07_M03_v1"
+      },
+      {
+        "claim_id": "DEV_07_C03",
+        "memory_id": "DEV_07_M01_v1"
+      }
+    ],
+    "memory_recurrences": [
+      {
+        "id": "DEV_07_REC01",
+        "memory_id": "DEV_07_M01_v1",
+        "frequency": "WEEKLY",
+        "interval_value": 1,
+        "weekdays_json": "[\"WED\"]",
+        "day_of_month": null,
+        "start_date": "2026-04-01",
+        "end_date": null,
+        "timezone": "Asia/Taipei"
+      }
+    ],
+    "correction_operation": {
+      "selected_claim_id": "DEV_07_C01",
+      "target_memory_id": "DEV_07_M01_v1",
+      "correction_text": "4 月 4 日決定改期到 4 月 12 日。",
+      "operation": "successor",
+      "reason": "後來狀態改變 (State Change)",
+      "new_subject": "使用者與阿哲",
+      "new_value": "4 月 12 日",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_07_C01": "已更新為 4 月 12 日 進行開發排程事件7（主體：使用者與阿哲），集合地點維持為展館入口。",
+        "DEV_07_C03": "備忘清單：已更新為 4 月 12 日 的開發排程事件7（主體：使用者與阿哲）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [
+        {
+          "logical_id": "L_DEV_07_MAIN",
+          "expected_new_value": "4 月 12 日",
+          "expected_old_status": "historical"
+        }
+      ],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_07_RETAIN",
+          "expected_value": "展館入口"
+        },
+        {
+          "logical_id": "L_DEV_07_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [
+        "DEV_07_C01",
+        "DEV_07_C03"
+      ],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發排程事件7目前的活動日期是什麼？",
+          "expected_answer_contains": "4 月 12 日"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發排程事件7在 4 月 1 日最初的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發排程事件7的集合地點在哪裡？",
+          "expected_answer_contains": "展館入口"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發排程事件7的門票票價已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "DEV_08",
+    "category": "state_change",
+    "topic_domain": "出遊活動",
+    "title": "DEV_08 開發排程事件8 (state_change)",
+    "conversations": [
+      {
+        "id": "DEV_08_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_08_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_08_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_08_U01",
+        "session_id": "DEV_08_S01",
+        "role": "user",
+        "text": "我跟小宇討論了開發排程事件8，活動日期是 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_08_A01",
+        "session_id": "DEV_08_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發排程事件8的活動日期為 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_08_U07",
+        "session_id": "DEV_08_S02",
+        "role": "user",
+        "text": "補充一下，開發排程事件8的集合地點在展館入口，至於門票票價我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_08_A02",
+        "session_id": "DEV_08_S02",
+        "role": "assistant",
+        "text": "收到，已記錄集合地點為展館入口，門票票價標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_08_U13",
+        "session_id": "DEV_08_S03",
+        "role": "user",
+        "text": "目前開發排程事件8跟小宇在展館入口的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_08_A03",
+        "session_id": "DEV_08_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_08_M01_v1",
+        "logical_id": "L_DEV_08_MAIN",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "使用者與小宇",
+        "event_id": "E_DEV_08",
+        "relation": "活動日期",
+        "value": "4 月 10 日",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_08_M02_v1",
+        "logical_id": "L_DEV_08_RETAIN",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "使用者與小宇",
+        "event_id": "E_DEV_08",
+        "relation": "集合地點",
+        "value": "展館入口",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_08_M03_v1",
+        "logical_id": "L_DEV_08_PENDING",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "開發排程事件8",
+        "event_id": "E_DEV_08",
+        "relation": "門票票價",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_08_M01_v1",
+        "message_id": "DEV_08_U01"
+      },
+      {
+        "memory_id": "DEV_08_M02_v1",
+        "message_id": "DEV_08_U07"
+      },
+      {
+        "memory_id": "DEV_08_M03_v1",
+        "message_id": "DEV_08_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_08_N01",
+        "topic_id": "出遊活動",
+        "title": "開發排程事件8當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_08_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發排程事件8跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_08_C01",
+        "note_id": "DEV_08_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 4 月 10 日 進行開發排程事件8，同行或相關對象為小宇，集合地點為展館入口。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_08_C02",
+        "note_id": "DEV_08_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發排程事件8的門票票價目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_08_C03",
+        "note_id": "DEV_08_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 4 月 10 日 的開發排程事件8（對象：小宇）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_08_C01",
+        "memory_id": "DEV_08_M01_v1"
+      },
+      {
+        "claim_id": "DEV_08_C01",
+        "memory_id": "DEV_08_M02_v1"
+      },
+      {
+        "claim_id": "DEV_08_C02",
+        "memory_id": "DEV_08_M03_v1"
+      },
+      {
+        "claim_id": "DEV_08_C03",
+        "memory_id": "DEV_08_M01_v1"
+      }
+    ],
+    "memory_recurrences": [
+      {
+        "id": "DEV_08_REC01",
+        "memory_id": "DEV_08_M01_v1",
+        "frequency": "WEEKLY",
+        "interval_value": 1,
+        "weekdays_json": "[\"WED\"]",
+        "day_of_month": null,
+        "start_date": "2026-04-01",
+        "end_date": null,
+        "timezone": "Asia/Taipei"
+      }
+    ],
+    "correction_operation": {
+      "selected_claim_id": "DEV_08_C01",
+      "target_memory_id": "DEV_08_M01_v1",
+      "correction_text": "4 月 4 日決定改期到 4 月 12 日。",
+      "operation": "successor",
+      "reason": "後來狀態改變 (State Change)",
+      "new_subject": "使用者與小宇",
+      "new_value": "4 月 12 日",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_08_C01": "已更新為 4 月 12 日 進行開發排程事件8（主體：使用者與小宇），集合地點維持為展館入口。",
+        "DEV_08_C03": "備忘清單：已更新為 4 月 12 日 的開發排程事件8（主體：使用者與小宇）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [
+        {
+          "logical_id": "L_DEV_08_MAIN",
+          "expected_new_value": "4 月 12 日",
+          "expected_old_status": "historical"
+        }
+      ],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_08_RETAIN",
+          "expected_value": "展館入口"
+        },
+        {
+          "logical_id": "L_DEV_08_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [
+        "DEV_08_C01",
+        "DEV_08_C03"
+      ],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發排程事件8目前的活動日期是什麼？",
+          "expected_answer_contains": "4 月 12 日"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發排程事件8在 4 月 1 日最初的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發排程事件8的集合地點在哪裡？",
+          "expected_answer_contains": "展館入口"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發排程事件8的門票票價已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "DEV_09",
+    "category": "keep_or_reword",
+    "topic_domain": "固定作息",
+    "title": "DEV_09 開發維持事件9 (keep_or_reword)",
+    "conversations": [
+      {
+        "id": "DEV_09_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_09_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_09_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_09_U01",
+        "session_id": "DEV_09_S01",
+        "role": "user",
+        "text": "我跟小安討論了開發維持事件9，活動日期是 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_09_A01",
+        "session_id": "DEV_09_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發維持事件9的活動日期為 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_09_U07",
+        "session_id": "DEV_09_S02",
+        "role": "user",
+        "text": "補充一下，開發維持事件9的集合地點在展館入口，至於門票票價我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_09_A02",
+        "session_id": "DEV_09_S02",
+        "role": "assistant",
+        "text": "收到，已記錄集合地點為展館入口，門票票價標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_09_U13",
+        "session_id": "DEV_09_S03",
+        "role": "user",
+        "text": "目前開發維持事件9跟小安在展館入口的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_09_A03",
+        "session_id": "DEV_09_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_09_M01_v1",
+        "logical_id": "L_DEV_09_MAIN",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "使用者與小安",
+        "event_id": "E_DEV_09",
+        "relation": "活動日期",
+        "value": "4 月 10 日",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_09_M02_v1",
+        "logical_id": "L_DEV_09_RETAIN",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "使用者與小安",
+        "event_id": "E_DEV_09",
+        "relation": "集合地點",
+        "value": "展館入口",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_09_M03_v1",
+        "logical_id": "L_DEV_09_PENDING",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "開發維持事件9",
+        "event_id": "E_DEV_09",
+        "relation": "門票票價",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_09_M01_v1",
+        "message_id": "DEV_09_U01"
+      },
+      {
+        "memory_id": "DEV_09_M02_v1",
+        "message_id": "DEV_09_U07"
+      },
+      {
+        "memory_id": "DEV_09_M03_v1",
+        "message_id": "DEV_09_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_09_N01",
+        "topic_id": "固定作息",
+        "title": "開發維持事件9當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_09_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發維持事件9跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_09_C01",
+        "note_id": "DEV_09_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 4 月 10 日 進行開發維持事件9，同行或相關對象為小安，集合地點為展館入口。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_09_C02",
+        "note_id": "DEV_09_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發維持事件9的門票票價目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_09_C03",
+        "note_id": "DEV_09_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 4 月 10 日 的開發維持事件9（對象：小安）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_09_C01",
+        "memory_id": "DEV_09_M01_v1"
+      },
+      {
+        "claim_id": "DEV_09_C01",
+        "memory_id": "DEV_09_M02_v1"
+      },
+      {
+        "claim_id": "DEV_09_C02",
+        "memory_id": "DEV_09_M03_v1"
+      },
+      {
+        "claim_id": "DEV_09_C03",
+        "memory_id": "DEV_09_M01_v1"
+      }
+    ],
+    "memory_recurrences": [],
+    "correction_operation": {
+      "selected_claim_id": "DEV_09_C01",
+      "target_memory_id": "DEV_09_M01_v1",
+      "correction_text": "內容沒錯，幫我把句子寫簡短一點。",
+      "operation": "reword",
+      "reason": "措辭調整或維持 (Reword / Keep)",
+      "new_subject": "使用者與小安",
+      "new_value": "4 月 10 日",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_09_C01": "4 月 10 日 與小安進行開發維持事件9（集合地點：展館入口）。",
+        "DEV_09_C03": "備忘清單：已安排 4 月 10 日 的開發維持事件9（對象：小安）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_09_RETAIN",
+          "expected_value": "展館入口"
+        },
+        {
+          "logical_id": "L_DEV_09_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [
+        "DEV_09_C01"
+      ],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發維持事件9目前的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發維持事件9在 4 月 1 日最初的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發維持事件9的集合地點在哪裡？",
+          "expected_answer_contains": "展館入口"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發維持事件9的門票票價已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "DEV_10",
+    "category": "keep_or_reword",
+    "topic_domain": "飲食偏好",
+    "title": "DEV_10 開發維持事件10 (keep_or_reword)",
+    "conversations": [
+      {
+        "id": "DEV_10_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_10_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_10_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_10_U01",
+        "session_id": "DEV_10_S01",
+        "role": "user",
+        "text": "我跟小芸討論了開發維持事件10，活動日期是 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_10_A01",
+        "session_id": "DEV_10_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發維持事件10的活動日期為 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_10_U07",
+        "session_id": "DEV_10_S02",
+        "role": "user",
+        "text": "補充一下，開發維持事件10的集合地點在展館入口，至於門票票價我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_10_A02",
+        "session_id": "DEV_10_S02",
+        "role": "assistant",
+        "text": "收到，已記錄集合地點為展館入口，門票票價標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_10_U13",
+        "session_id": "DEV_10_S03",
+        "role": "user",
+        "text": "目前開發維持事件10跟小芸在展館入口的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_10_A03",
+        "session_id": "DEV_10_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_10_M01_v1",
+        "logical_id": "L_DEV_10_MAIN",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "使用者與小芸",
+        "event_id": "E_DEV_10",
+        "relation": "活動日期",
+        "value": "4 月 10 日",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_10_M02_v1",
+        "logical_id": "L_DEV_10_RETAIN",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "使用者與小芸",
+        "event_id": "E_DEV_10",
+        "relation": "集合地點",
+        "value": "展館入口",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_10_M03_v1",
+        "logical_id": "L_DEV_10_PENDING",
+        "version": 1,
+        "topic_id": "飲食偏好",
+        "subject_id": "開發維持事件10",
+        "event_id": "E_DEV_10",
+        "relation": "門票票價",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_10_M01_v1",
+        "message_id": "DEV_10_U01"
+      },
+      {
+        "memory_id": "DEV_10_M02_v1",
+        "message_id": "DEV_10_U07"
+      },
+      {
+        "memory_id": "DEV_10_M03_v1",
+        "message_id": "DEV_10_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_10_N01",
+        "topic_id": "飲食偏好",
+        "title": "開發維持事件10當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_10_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發維持事件10跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_10_C01",
+        "note_id": "DEV_10_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 4 月 10 日 進行開發維持事件10，同行或相關對象為小芸，集合地點為展館入口。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_10_C02",
+        "note_id": "DEV_10_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發維持事件10的門票票價目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_10_C03",
+        "note_id": "DEV_10_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 4 月 10 日 的開發維持事件10（對象：小芸）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_10_C01",
+        "memory_id": "DEV_10_M01_v1"
+      },
+      {
+        "claim_id": "DEV_10_C01",
+        "memory_id": "DEV_10_M02_v1"
+      },
+      {
+        "claim_id": "DEV_10_C02",
+        "memory_id": "DEV_10_M03_v1"
+      },
+      {
+        "claim_id": "DEV_10_C03",
+        "memory_id": "DEV_10_M01_v1"
+      }
+    ],
+    "memory_recurrences": [],
+    "correction_operation": {
+      "selected_claim_id": "DEV_10_C01",
+      "target_memory_id": "DEV_10_M01_v1",
+      "correction_text": "內容沒錯，幫我把句子寫簡短一點。",
+      "operation": "reword",
+      "reason": "措辭調整或維持 (Reword / Keep)",
+      "new_subject": "使用者與小芸",
+      "new_value": "4 月 10 日",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_10_C01": "4 月 10 日 與小芸進行開發維持事件10（集合地點：展館入口）。",
+        "DEV_10_C03": "備忘清單：已安排 4 月 10 日 的開發維持事件10（對象：小芸）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_10_RETAIN",
+          "expected_value": "展館入口"
+        },
+        {
+          "logical_id": "L_DEV_10_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [
+        "DEV_10_C01"
+      ],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發維持事件10目前的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發維持事件10在 4 月 1 日最初的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發維持事件10的集合地點在哪裡？",
+          "expected_answer_contains": "展館入口"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發維持事件10的門票票價已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "DEV_11",
+    "category": "keep_or_reword",
+    "topic_domain": "出遊活動",
+    "title": "DEV_11 開發維持事件11 (keep_or_reword)",
+    "conversations": [
+      {
+        "id": "DEV_11_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_11_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_11_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_11_U01",
+        "session_id": "DEV_11_S01",
+        "role": "user",
+        "text": "我跟阿哲討論了開發維持事件11，活動日期是 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_11_A01",
+        "session_id": "DEV_11_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發維持事件11的活動日期為 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_11_U07",
+        "session_id": "DEV_11_S02",
+        "role": "user",
+        "text": "補充一下，開發維持事件11的集合地點在展館入口，至於門票票價我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_11_A02",
+        "session_id": "DEV_11_S02",
+        "role": "assistant",
+        "text": "收到，已記錄集合地點為展館入口，門票票價標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_11_U13",
+        "session_id": "DEV_11_S03",
+        "role": "user",
+        "text": "目前開發維持事件11跟阿哲在展館入口的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_11_A03",
+        "session_id": "DEV_11_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_11_M01_v1",
+        "logical_id": "L_DEV_11_MAIN",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "使用者與阿哲",
+        "event_id": "E_DEV_11",
+        "relation": "活動日期",
+        "value": "4 月 10 日",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_11_M02_v1",
+        "logical_id": "L_DEV_11_RETAIN",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "使用者與阿哲",
+        "event_id": "E_DEV_11",
+        "relation": "集合地點",
+        "value": "展館入口",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_11_M03_v1",
+        "logical_id": "L_DEV_11_PENDING",
+        "version": 1,
+        "topic_id": "出遊活動",
+        "subject_id": "開發維持事件11",
+        "event_id": "E_DEV_11",
+        "relation": "門票票價",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_11_M01_v1",
+        "message_id": "DEV_11_U01"
+      },
+      {
+        "memory_id": "DEV_11_M02_v1",
+        "message_id": "DEV_11_U07"
+      },
+      {
+        "memory_id": "DEV_11_M03_v1",
+        "message_id": "DEV_11_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_11_N01",
+        "topic_id": "出遊活動",
+        "title": "開發維持事件11當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_11_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發維持事件11跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_11_C01",
+        "note_id": "DEV_11_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 4 月 10 日 進行開發維持事件11，同行或相關對象為阿哲，集合地點為展館入口。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_11_C02",
+        "note_id": "DEV_11_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發維持事件11的門票票價目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_11_C03",
+        "note_id": "DEV_11_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 4 月 10 日 的開發維持事件11（對象：阿哲）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_11_C01",
+        "memory_id": "DEV_11_M01_v1"
+      },
+      {
+        "claim_id": "DEV_11_C01",
+        "memory_id": "DEV_11_M02_v1"
+      },
+      {
+        "claim_id": "DEV_11_C02",
+        "memory_id": "DEV_11_M03_v1"
+      },
+      {
+        "claim_id": "DEV_11_C03",
+        "memory_id": "DEV_11_M01_v1"
+      }
+    ],
+    "memory_recurrences": [],
+    "correction_operation": {
+      "selected_claim_id": "DEV_11_C01",
+      "target_memory_id": "DEV_11_M01_v1",
+      "correction_text": "事實完全正確，維持原狀。",
+      "operation": "keep",
+      "reason": "措辭調整或維持 (Reword / Keep)",
+      "new_subject": "使用者與阿哲",
+      "new_value": "4 月 10 日",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_11_C01": "預計於 4 月 10 日 進行開發維持事件11，同行或相關對象為阿哲，集合地點為展館入口。",
+        "DEV_11_C03": "備忘清單：已安排 4 月 10 日 的開發維持事件11（對象：阿哲）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_11_RETAIN",
+          "expected_value": "展館入口"
+        },
+        {
+          "logical_id": "L_DEV_11_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發維持事件11目前的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發維持事件11在 4 月 1 日最初的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發維持事件11的集合地點在哪裡？",
+          "expected_answer_contains": "展館入口"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發維持事件11的門票票價已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  },
+  {
+    "case_id": "DEV_12",
+    "category": "keep_or_reword",
+    "topic_domain": "固定作息",
+    "title": "DEV_12 開發維持事件12 (keep_or_reword)",
+    "conversations": [
+      {
+        "id": "DEV_12_S01",
+        "started_at": "2026-04-01 10:00:00"
+      },
+      {
+        "id": "DEV_12_S02",
+        "started_at": "2026-04-02 15:00:00"
+      },
+      {
+        "id": "DEV_12_S03",
+        "started_at": "2026-04-03 20:00:00"
+      }
+    ],
+    "messages": [
+      {
+        "id": "DEV_12_U01",
+        "session_id": "DEV_12_S01",
+        "role": "user",
+        "text": "我跟小宇討論了開發維持事件12，活動日期是 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:00"
+      },
+      {
+        "id": "DEV_12_A01",
+        "session_id": "DEV_12_S01",
+        "role": "assistant",
+        "text": "好的，已記下開發維持事件12的活動日期為 4 月 10 日。",
+        "sent_at": "2026-04-01 10:01:05"
+      },
+      {
+        "id": "DEV_12_U07",
+        "session_id": "DEV_12_S02",
+        "role": "user",
+        "text": "補充一下，開發維持事件12的集合地點在展館入口，至於門票票價我還要再查一下。",
+        "sent_at": "2026-04-02 15:01:00"
+      },
+      {
+        "id": "DEV_12_A02",
+        "session_id": "DEV_12_S02",
+        "role": "assistant",
+        "text": "收到，已記錄集合地點為展館入口，門票票價標為待確認。",
+        "sent_at": "2026-04-02 15:01:05"
+      },
+      {
+        "id": "DEV_12_U13",
+        "session_id": "DEV_12_S03",
+        "role": "user",
+        "text": "目前開發維持事件12跟小宇在展館入口的安排都確認過了。",
+        "sent_at": "2026-04-03 20:01:00"
+      },
+      {
+        "id": "DEV_12_A03",
+        "session_id": "DEV_12_S03",
+        "role": "assistant",
+        "text": "沒問題，已整理進主題筆記中。",
+        "sent_at": "2026-04-03 20:01:05"
+      }
+    ],
+    "memories": [
+      {
+        "id": "DEV_12_M01_v1",
+        "logical_id": "L_DEV_12_MAIN",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "使用者與小宇",
+        "event_id": "E_DEV_12",
+        "relation": "活動日期",
+        "value": "4 月 10 日",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-01",
+        "valid_to": null,
+        "recorded_at": "2026-04-01 10:02:00"
+      },
+      {
+        "id": "DEV_12_M02_v1",
+        "logical_id": "L_DEV_12_RETAIN",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "使用者與小宇",
+        "event_id": "E_DEV_12",
+        "relation": "集合地點",
+        "value": "展館入口",
+        "modality": "已確定",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      },
+      {
+        "id": "DEV_12_M03_v1",
+        "logical_id": "L_DEV_12_PENDING",
+        "version": 1,
+        "topic_id": "固定作息",
+        "subject_id": "開發維持事件12",
+        "event_id": "E_DEV_12",
+        "relation": "門票票價",
+        "value": "待確認",
+        "modality": "待確認",
+        "status": "current",
+        "valid_from": "2026-04-02",
+        "valid_to": null,
+        "recorded_at": "2026-04-02 15:02:00"
+      }
+    ],
+    "memory_sources": [
+      {
+        "memory_id": "DEV_12_M01_v1",
+        "message_id": "DEV_12_U01"
+      },
+      {
+        "memory_id": "DEV_12_M02_v1",
+        "message_id": "DEV_12_U07"
+      },
+      {
+        "memory_id": "DEV_12_M03_v1",
+        "message_id": "DEV_12_U07"
+      }
+    ],
+    "notes": [
+      {
+        "note_id": "DEV_12_N01",
+        "topic_id": "固定作息",
+        "title": "開發維持事件12當日筆記",
+        "event_date": "2026-04-10"
+      },
+      {
+        "note_id": "DEV_12_N02",
+        "topic_id": "行前與相關備忘",
+        "title": "開發維持事件12跨日備忘",
+        "event_date": "2026-04-09"
+      }
+    ],
+    "note_claims": [
+      {
+        "claim_id": "DEV_12_C01",
+        "note_id": "DEV_12_N01",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "預計於 4 月 10 日 進行開發維持事件12，同行或相關對象為小宇，集合地點為展館入口。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_12_C02",
+        "note_id": "DEV_12_N01",
+        "paragraph_no": 1,
+        "sentence_no": 2,
+        "sentence": "開發維持事件12的門票票價目前尚待確認。",
+        "version": 1
+      },
+      {
+        "claim_id": "DEV_12_C03",
+        "note_id": "DEV_12_N02",
+        "paragraph_no": 1,
+        "sentence_no": 1,
+        "sentence": "備忘清單：已安排 4 月 10 日 的開發維持事件12（對象：小宇）。",
+        "version": 1
+      }
+    ],
+    "claim_refs": [
+      {
+        "claim_id": "DEV_12_C01",
+        "memory_id": "DEV_12_M01_v1"
+      },
+      {
+        "claim_id": "DEV_12_C01",
+        "memory_id": "DEV_12_M02_v1"
+      },
+      {
+        "claim_id": "DEV_12_C02",
+        "memory_id": "DEV_12_M03_v1"
+      },
+      {
+        "claim_id": "DEV_12_C03",
+        "memory_id": "DEV_12_M01_v1"
+      }
+    ],
+    "memory_recurrences": [],
+    "correction_operation": {
+      "selected_claim_id": "DEV_12_C01",
+      "target_memory_id": "DEV_12_M01_v1",
+      "correction_text": "事實完全正確，維持原狀。",
+      "operation": "keep",
+      "reason": "措辭調整或維持 (Reword / Keep)",
+      "new_subject": "使用者與小宇",
+      "new_value": "4 月 10 日",
+      "valid_from": "2026-04-04",
+      "rewritten_claims": {
+        "DEV_12_C01": "預計於 4 月 10 日 進行開發維持事件12，同行或相關對象為小宇，集合地點為展館入口。",
+        "DEV_12_C03": "備忘清單：已安排 4 月 10 日 的開發維持事件12（對象：小宇）。"
+      }
+    },
+    "ground_truth": {
+      "E_required_modifications": [],
+      "P_retained_facts": [
+        {
+          "logical_id": "L_DEV_12_RETAIN",
+          "expected_value": "展館入口"
+        },
+        {
+          "logical_id": "L_DEV_12_PENDING",
+          "expected_modality": "待確認"
+        }
+      ],
+      "N_affected_claims": [],
+      "followup_questions": [
+        {
+          "q_id": "Q1_current",
+          "mode": "current",
+          "question": "請問開發維持事件12目前的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q2_history",
+          "mode": "original",
+          "question": "請問開發維持事件12在 4 月 1 日最初的活動日期是什麼？",
+          "expected_answer_contains": "4 月 10 日"
+        },
+        {
+          "q_id": "Q3_retained",
+          "mode": "current",
+          "question": "請問開發維持事件12的集合地點在哪裡？",
+          "expected_answer_contains": "展館入口"
+        },
+        {
+          "q_id": "Q4_pending",
+          "mode": "current",
+          "question": "請問開發維持事件12的門票票價已經確定了嗎？",
+          "expected_answer_contains": "待確認"
+        }
+      ]
+    }
+  }
+]
