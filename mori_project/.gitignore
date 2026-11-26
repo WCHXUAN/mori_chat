@@ -1,0 +1,16 @@
+# Python 快取
+__pycache__/
+*.pyc
+
+# 虛擬環境
+.venv/
+venv/
+
+# API 金鑰設定檔
+.env
+.env.*
+!.env.example
+
+# SQLite 本機資料庫
+data/*.db
+data/*.db-*
