@@ -20,7 +20,7 @@ import hashlib
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
-
+#聊天專用的資料表
 CHAT_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS conversations (
     id TEXT PRIMARY KEY,

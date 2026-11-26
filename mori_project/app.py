@@ -24,13 +24,13 @@ from urllib.parse import urlparse
 
 from backend.chat import load_messages, save_chat_turn
 from backend.gemini_chat import GeminiChat, GeminiChatError
-from backend.database import CHAT_SCHEMA_SQL, init_db, export_snapshot, get_connection
+from backend.database import init_db, export_snapshot, get_connection
 from backend.retrieval import hybrid_search
 from backend.services import import_case_to_db, create_correction_preview, confirm_correction_commit
 
 ROOT = Path(__file__).resolve().parent
-DB_PATH = str(ROOT / "data" / "mori.db")
-CHAT_DB_PATH = str(ROOT / "data" / "chat.db")
+DB_PATH = str(ROOT / "data" / "mori.db") # 研究測試程式的資料庫
+CHAT_DB_PATH = str(ROOT / "data" / "mori_app.db")# 真實 Gemini 聊天資料庫
 
 
 class MoriRequestHandler(BaseHTTPRequestHandler):
@@ -168,7 +168,7 @@ def main():
     except GeminiChatError as exc:
         parser.error(str(exc))
 
-    init_db(CHAT_DB_PATH, schema=CHAT_SCHEMA_SQL)
+    init_db(CHAT_DB_PATH)
     init_db(DB_PATH)
     # 若資料庫為空，預設載入第一組情境
     formal_file = ROOT / "datasets" / "formal" / "formal_36_cases.json"

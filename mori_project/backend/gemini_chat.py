@@ -51,11 +51,11 @@ class GeminiChat:
                 model=self.model,
                 contents=contents,
                 config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_INSTRUCTION,
-                    temperature=0.65,
-                    max_output_tokens=650,
-                    thinking_config=types.ThinkingConfig(
-                        thinking_level="minimal"
+                        system_instruction=SYSTEM_INSTRUCTION,
+                        temperature=0.65,
+                        max_output_tokens=650,
+                        thinking_config=types.ThinkingConfig(
+                        thinking_level="low"
                     ),
                 ),
             )
@@ -75,6 +75,8 @@ class GeminiChat:
             if code == 429:
                 raise GeminiChatError("已達 Gemini 免費額度或速率限制，稍後再試。", status=429) from exc
             if code in (400, 404):
+                print("Gemini 原始錯誤代碼：", getattr(exc, "code", None))
+                print("Gemini 原始錯誤內容：", str(exc)) 
                 raise GeminiChatError("模型名稱或請求設定可能不正確，請檢查啟動的模型設定。", status=502) from exc
             if code in (401, 403):
                 raise GeminiChatError("Gemini 拒絕授權。請檢查 API Key 和專案權限。", status=502) from exc
