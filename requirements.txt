@@ -1,0 +1,7 @@
+# 台灣及其他國家的國定假日資料
+holidays>=0.60
+# OpenAI-compatible Chat Completions：Ollama、Gemini、OpenAI 共用
+openai>=1.50.0
+# 資訊擷取：Groq Structured Output 與 Pydantic 驗證
+groq>=0.11.0
+pydantic>=2.0
