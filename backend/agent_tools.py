@@ -4,17 +4,17 @@ from __future__ import annotations
 
 import ast
 import calendar
-import json
 import math
 import operator
-import uuid
+import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Any
 
-from .database import db_store_memory, build_search_text, compute_text_hash
-from .llm_client import tokenize_chinese, get_embedding
+from .database import db_record_tool_source
+from .memory_pipeline import _lock_for, merge_candidate, normalize_subject
 from .retrieval import hybrid_search
+from .temporal import local_instant
 
 # 工具定義每次請求都會送給模型，描述越短越省 token；順序與內容也請保持穩定，
 # 讓供應商的 prompt caching（相同前綴）能命中。
@@ -26,7 +26,7 @@ AGENT_TOOL_DEFINITIONS = [
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "查詢內容"},
-                "mode": {"type": "string", "enum": ["current", "at_date", "original"], "description": "current=目前有效；at_date=指定日期；original=原始版本"},
+                "mode": {"type": "string", "enum": ["current", "at_date", "original", "revision_history"], "description": "目前、指定日期、最早有效版本或含已更正資料的修訂歷程"},
                 "query_date": {"type": "string", "description": "YYYY-MM-DD，at_date 模式用"},
                 "top_k": {"type": "integer", "description": "回傳筆數 1-10"}
             },
@@ -89,31 +89,27 @@ AGENT_TOOL_DEFINITIONS = [
 ]
 
 # 相容原先只包含記憶工具的匯入名稱；清單現在包含全部代理工具。
-MEMORY_TOOL_DEFINITIONS = AGENT_TOOL_DEFINITIONS
-
-
 def search_memories(db_path: str, user_id: str, query: str,
                     mode: str = "current", query_date: str | None = None,
                     top_k: int = 5) -> dict[str, Any]:
     if not isinstance(query, str) or not query.strip():
         raise ValueError("記憶查詢內容不可為空。")
-    if mode not in ("current", "at_date", "original"):
+    if mode not in ("current", "at_date", "original", "revision_history"):
         raise ValueError("不支援的記憶查詢模式。")
     top_k = max(1, min(int(top_k), 10))
-    date = query_date or datetime.now(timezone.utc).date().isoformat()
-    hits = hybrid_search(db_path, query.strip(), mode=mode, query_date=date,
-                         top_k=top_k, user_id=user_id)
+    hits = hybrid_search(db_path, query.strip(), mode=mode, query_date=query_date,
+                         top_k=top_k, user_id=user_id, allow_mock=False)
     return {"status": "ok", "count": len(hits), "memories": [
         {k: h.get(k) for k in ("id", "logical_id", "topic_id", "subject_id",
          "event_id", "relation", "value", "modality", "status", "valid_from",
-         "valid_to", "rrf_score", "eligible", "filter_reason")}
+         "valid_to", "version", "recorded_at","rrf_score", "eligible", "filter_reason")}
         for h in hits
     ]}
 
 
 def write_memory(db_path: str, user_id: str, subject_id: str, event_id: str,
                  relation: str, value: str, topic_id: str = "general",
-                 modality: str = "已確定", valid_from: str | None = None) -> dict[str, Any]:
+                 modality: str = "已確定", valid_from: str | None = None, *, source_text: str) -> dict[str, Any]:
     fields = {"subject_id": subject_id, "event_id": event_id,
               "relation": relation, "value": value, "topic_id": topic_id,
               "modality": modality}
@@ -128,28 +124,23 @@ def write_memory(db_path: str, user_id: str, subject_id: str, event_id: str,
         except ValueError:
             raise ValueError("valid_from 必須使用 YYYY-MM-DD 格式。") from None
     now = datetime.now(timezone.utc).isoformat()
-    memory = {
-        "id": "MEM_" + uuid.uuid4().hex[:16].upper(),
-        "logical_id": "LOG_" + uuid.uuid4().hex[:16].upper(),
-        "topic_id": topic_id.strip(), "subject_id": subject_id.strip(),
-        "event_id": event_id.strip(), "relation": relation.strip(),
-        "value": value.strip(), "modality": modality.strip(),
-        "valid_from": valid_from or datetime.now(timezone.utc).date().isoformat(),
-        "recorded_at": now,
+    explicit = re.search(r"(?:請|幫我|替我)\s*(?:記住|記下|記錄|保存|儲存|存下)", source_text)
+    negated = re.search(r"(?:不要|不用|不必|別|請勿).{0,8}(?:記住|記下|記錄|保存|儲存|存下)", source_text)
+    if not explicit or negated:
+        raise ValueError("只有使用者明確要求記住或保存時，才能寫入長期記憶。")
+    if value.strip() not in source_text:
+        raise ValueError("記憶值必須能在使用者原話中找到。")
+    source_id = db_record_tool_source(db_path, user_id, source_text, now)
+    candidate = {
+        **{key: val.strip() for key, val in fields.items()},
+        "subject_id": normalize_subject(subject_id),
+        "valid_from": valid_from or local_instant(now).date().isoformat(),
+        "effective_observed_at": now, "temporal_scope": "未知",
+        "message_id": source_id, "quote": source_text,
     }
-    search_text = build_search_text(memory)
-    vector = get_embedding(search_text)
-    search_record = {
-        "search_text": search_text,
-        "text_hash": compute_text_hash(search_text),
-        "tokens_json": json.dumps(tokenize_chinese(search_text), ensure_ascii=False),
-        "vector_json": json.dumps(vector),
-        "embedding_model": "text-embedding-3-small",
-        "dimension": len(vector),
-        "prep_version": "jieba-v1",
-    }
-    stored = db_store_memory(db_path, user_id, memory, search_record)
-    return {"status": "ok", "memory": stored}
+    with _lock_for(user_id):
+        result = merge_candidate(db_path, user_id, candidate)
+    return {"status": "ok", "outcome": result, "source_message_id": source_id}
 
 
 def get_date_info(date: str | None = None,
@@ -298,16 +289,18 @@ def calculate(expression: str) -> dict[str, Any]:
 
 
 def execute_agent_tool(db_path: str, user_id: str, name: str,
-                       arguments: dict[str, Any]) -> dict[str, Any]:
+                       arguments: dict[str, Any], *, source_text: str | None = None) -> dict[str, Any]:
     """執行工具；使用者 ID 一律取自已驗證的登入 Session。"""
     if not isinstance(arguments, dict):
         raise ValueError("工具參數必須是 JSON 物件。")
-    if "user_id" in arguments or "db_path" in arguments:
+    if {"user_id", "db_path", "source_text"} & arguments.keys():
         raise ValueError("不可在工具參數中指定使用者或資料庫。")
     if name == "search_memories":
         return search_memories(db_path, user_id, **arguments)
     if name == "write_memory":
-        return write_memory(db_path, user_id, **arguments)
+        if not source_text:
+            raise ValueError("請在聊天中明確提出保存要求。")
+        return write_memory(db_path, user_id, **arguments, source_text=source_text)
     if name == "today":  # 已從模型工具清單移除（由 get_date_info 取代），保留供舊呼叫端使用
         return get_today()
     if name == "get_date_info":
@@ -317,7 +310,3 @@ def execute_agent_tool(db_path: str, user_id: str, name: str,
     if name == "calculate":
         return calculate(**arguments)
     raise ValueError("未知的代理工具。")
-
-
-# 舊名稱保留，避免既有程式匯入時中斷。
-execute_memory_tool = execute_agent_tool

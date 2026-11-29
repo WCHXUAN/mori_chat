@@ -1,0 +1,14 @@
+{
+  "dataset": "dev_12_cases.json",
+  "dataset_sha256": "909b118646c2bf6754b18d0fe095b3c1f0cbb06911a5bee4f24f88c697b8682e",
+  "run_type": "live_ungraded",
+  "model": "gemini-3.8-flash",
+  "embedding": "gemini:gemini-embedding-001",
+  "repeats": 1,
+  "rows": [
+    {
+      "status": "blocked",
+      "failure": "gemini API 暫時無法使用，請稍後重試。"
+    }
+  ]
+}

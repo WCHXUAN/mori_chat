@@ -1,0 +1,1339 @@
+{
+  "dataset": "dev_12_cases.json",
+  "dataset_sha256": "909b118646c2bf6754b18d0fe095b3c1f0cbb06911a5bee4f24f88c697b8682e",
+  "run_type": "live_ungraded",
+  "model": "gemini-3.5-flash-lite",
+  "embedding": "gemini:gemini-embedding-001",
+  "repeats": 1,
+  "rows": [
+    {
+      "case_id": "DEV_01",
+      "category": "misunderstanding",
+      "method": "RQ1",
+      "repetition": 1,
+      "extraction": {
+        "pending": 3,
+        "skipped": 0,
+        "processed": 3,
+        "facts": 6,
+        "stored": 5,
+        "duplicates": 0,
+        "reviews": 1,
+        "discarded": 0,
+        "error": null
+      },
+      "claims": [
+        {
+          "title": "人物關係",
+          "note_id": "TOPIC_39d8f3dc84fe2164ec115cbf",
+          "claim_id": "TC_5597d5b57422dbfed62edbdc",
+          "sentence": "我的社交關係是小安。",
+          "memory_id": "MEM_0AFB24519C804CF9"
+        },
+        {
+          "title": "偏好",
+          "note_id": "TOPIC_58cc643c3c0d4d5669a6acf7",
+          "claim_id": "TC_f394d70346c871eaa602e73d",
+          "sentence": "小安的飲品偏好是美式咖啡。",
+          "memory_id": "MEM_3E520C5AABD74A2B"
+        },
+        {
+          "title": "與小安在站前咖啡館的安排",
+          "note_id": "TOPIC_ef77a249f21e3234b858fbd0",
+          "claim_id": "TC_f82f3496be8e40000f5ba5f5",
+          "sentence": "我的活動地點是站前咖啡館。",
+          "memory_id": "MEM_EA1EBCD7C15A478E"
+        },
+        {
+          "title": "開發測試事件1",
+          "note_id": "TOPIC_b6c2c12b82937f16fe161dd7",
+          "claim_id": "TC_772bf7843bfd8fdc0181ac1c",
+          "sentence": "開發測試事件1的活動地點是站前咖啡館。",
+          "memory_id": "MEM_5F1E0397181940F4"
+        },
+        {
+          "title": "開發測試事件1",
+          "note_id": "TOPIC_b6c2c12b82937f16fe161dd7",
+          "claim_id": "TC_d3029e7971dad8e4db2eac4b",
+          "sentence": "我的活動安排是開發測試事件1。",
+          "memory_id": "MEM_0ABA6CEBC19641C4"
+        }
+      ],
+      "memories": [
+        {
+          "id": "MEM_EA1EBCD7C15A478E",
+          "user_id": "research",
+          "logical_id": "LOG_3840890B2081423F",
+          "version": 1,
+          "topic_id": "事件",
+          "subject_id": "使用者",
+          "event_id": "與小安在站前咖啡館的安排",
+          "relation": "活動地點",
+          "value": "站前咖啡館",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-03",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:31:12.375073+00:00",
+          "temporal_scope": "單次事件",
+          "sources": [
+            {
+              "message_id": "DEV_01_U13",
+              "quote": "目前開發測試事件1跟小安在站前咖啡館的安排都確認過了。",
+              "role": "user",
+              "message_text": "目前開發測試事件1跟小安在站前咖啡館的安排都確認過了。",
+              "sent_at": "2026-04-03 20:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_0ABA6CEBC19641C4",
+          "user_id": "research",
+          "logical_id": "LOG_06A03889822F4AEF",
+          "version": 1,
+          "topic_id": "事件",
+          "subject_id": "使用者",
+          "event_id": "開發測試事件1",
+          "relation": "活動安排",
+          "value": "開發測試事件1",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-03",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:31:11.876452+00:00",
+          "temporal_scope": "單次事件",
+          "sources": [
+            {
+              "message_id": "DEV_01_U13",
+              "quote": "目前開發測試事件1跟小安在站前咖啡館的安排都確認過了。",
+              "role": "user",
+              "message_text": "目前開發測試事件1跟小安在站前咖啡館的安排都確認過了。",
+              "sent_at": "2026-04-03 20:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_0AFB24519C804CF9",
+          "user_id": "research",
+          "logical_id": "LOG_BBF1308BEDCD4A23",
+          "version": 1,
+          "topic_id": "人物關係",
+          "subject_id": "使用者",
+          "event_id": "GENERAL",
+          "relation": "社交關係",
+          "value": "小安",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-03",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:31:11.434673+00:00",
+          "temporal_scope": "長期性",
+          "sources": [
+            {
+              "message_id": "DEV_01_U13",
+              "quote": "目前開發測試事件1跟小安在站前咖啡館的安排都確認過了。",
+              "role": "user",
+              "message_text": "目前開發測試事件1跟小安在站前咖啡館的安排都確認過了。",
+              "sent_at": "2026-04-03 20:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_5F1E0397181940F4",
+          "user_id": "research",
+          "logical_id": "LOG_ABBBAB67084D43D6",
+          "version": 1,
+          "topic_id": "地點",
+          "subject_id": "開發測試事件1",
+          "event_id": "開發測試事件1",
+          "relation": "活動地點",
+          "value": "站前咖啡館",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-02",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:31:09.619048+00:00",
+          "temporal_scope": "單次事件",
+          "sources": [
+            {
+              "message_id": "DEV_01_U07",
+              "quote": "開發測試事件1的聚會地點在站前咖啡館",
+              "role": "user",
+              "message_text": "補充一下，開發測試事件1的聚會地點在站前咖啡館，至於包廂低消金額我還要再查一下。",
+              "sent_at": "2026-04-02 15:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_3E520C5AABD74A2B",
+          "user_id": "research",
+          "logical_id": "LOG_A47820D0731E49A9",
+          "version": 1,
+          "topic_id": "偏好",
+          "subject_id": "小安",
+          "event_id": "GENERAL",
+          "relation": "飲品偏好",
+          "value": "美式咖啡",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-01",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:31:08.054030+00:00",
+          "temporal_scope": "長期性",
+          "sources": [
+            {
+              "message_id": "DEV_01_U01",
+              "quote": "小安喜歡美式咖啡",
+              "role": "user",
+              "message_text": "我跟小安討論了開發測試事件1，飲品或活動偏好是 小安喜歡美式咖啡。",
+              "sent_at": "2026-04-01 10:01:00"
+            }
+          ]
+        }
+      ],
+      "human_grading": "pending",
+      "status": "captured"
+    },
+    {
+      "case_id": "DEV_01",
+      "category": "misunderstanding",
+      "method": "B",
+      "repetition": 1,
+      "status": "committed",
+      "plan": {
+        "user_id": "research",
+        "preview_id": "PRV_1a238f04744d485c9822c1579daad114",
+        "request_id": "REQ_578f668b2f724cf0bd24bba8633dda40",
+        "method": "B",
+        "persistent": true,
+        "check_all_refs": false,
+        "target": {
+          "memory_id": "DEV_01_M01_v1",
+          "logical_id": "L_DEV_01_MAIN",
+          "expected_version": 1,
+          "expected_status": "current"
+        },
+        "operation": "direct_overwrite_B",
+        "reason": "使用者澄清原話是小安喜歡美式咖啡，而非使用者本人，因此將主體與事實修正為小安喜歡美式咖啡。",
+        "correction_text": "當時原話是說小安喜歡美式咖啡，不是我。",
+        "before": {
+          "subject_id": "使用者 (誤記)",
+          "relation": "飲品或活動偏好",
+          "value": "使用者喜歡美式咖啡",
+          "modality": "已確定",
+          "valid_from": "2026-04-01",
+          "valid_to": null
+        },
+        "after": {
+          "subject_id": "小安",
+          "relation": "飲品或活動偏好",
+          "value": "小安喜歡美式咖啡",
+          "modality": "已確定",
+          "valid_from": "2026-04-01",
+          "valid_to": null
+        },
+        "claims": [
+          {
+            "claim_id": "DEV_01_C01",
+            "note_id": "DEV_01_N01",
+            "expected_version": 1,
+            "decision": "rewrite",
+            "before_sentence": "預計於 使用者喜歡美式咖啡 進行開發測試事件1，同行或相關對象為小安，聚會地點為站前咖啡館。",
+            "after_sentence": "預計於 小安喜歡美式咖啡 進行開發測試事件1，同行或相關對象為小安，聚會地點為站前咖啡館。",
+            "note": "選取目標句"
+          },
+          {
+            "claim_id": "DEV_01_C03",
+            "note_id": "DEV_01_N02",
+            "expected_version": 1,
+            "decision": "keep",
+            "before_sentence": "備忘清單：已安排 使用者喜歡美式咖啡 的開發測試事件1（對象：小安）。",
+            "after_sentence": "備忘清單：已安排 使用者喜歡美式咖啡 的開發測試事件1（對象：小安）。",
+            "note": "方法 B 未強制重查此跨筆記引用句"
+          }
+        ]
+      },
+      "required": [
+        {
+          "target": {
+            "logical_id": "L_DEV_01_MAIN",
+            "expected_new_value": "小安喜歡美式咖啡",
+            "expected_old_status": "corrected"
+          },
+          "current": {
+            "id": "DEV_01_M01_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_MAIN",
+            "version": 1,
+            "topic_id": "飲食偏好",
+            "subject_id": "小安",
+            "event_id": "E_DEV_01",
+            "relation": "飲品或活動偏好",
+            "value": "小安喜歡美式咖啡",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-01",
+            "valid_to": null,
+            "recorded_at": "2026-11-28T14:31:15.572218+00:00",
+            "temporal_scope": "未知"
+          },
+          "initial": {
+            "id": "DEV_01_M01_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_MAIN",
+            "version": 1,
+            "topic_id": "飲食偏好",
+            "subject_id": "小安",
+            "event_id": "E_DEV_01",
+            "relation": "飲品或活動偏好",
+            "value": "小安喜歡美式咖啡",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-01",
+            "valid_to": null,
+            "recorded_at": "2026-11-28T14:31:15.572218+00:00",
+            "temporal_scope": "未知"
+          },
+          "passed": false
+        }
+      ],
+      "retained": [
+        {
+          "target": {
+            "logical_id": "L_DEV_01_RETAIN",
+            "expected_value": "站前咖啡館"
+          },
+          "actual": {
+            "id": "DEV_01_M02_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_RETAIN",
+            "version": 1,
+            "topic_id": "飲食偏好",
+            "subject_id": "使用者與小安",
+            "event_id": "E_DEV_01",
+            "relation": "聚會地點",
+            "value": "站前咖啡館",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-02",
+            "valid_to": null,
+            "recorded_at": "2026-04-02 15:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        },
+        {
+          "target": {
+            "logical_id": "L_DEV_01_PENDING",
+            "expected_modality": "待確認"
+          },
+          "actual": {
+            "id": "DEV_01_M03_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_PENDING",
+            "version": 1,
+            "topic_id": "飲食偏好",
+            "subject_id": "開發測試事件1",
+            "event_id": "E_DEV_01",
+            "relation": "包廂低消金額",
+            "value": "待確認",
+            "modality": "待確認",
+            "status": "current",
+            "valid_from": "2026-04-02",
+            "valid_to": null,
+            "recorded_at": "2026-04-02 15:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "DEV_01_C01",
+          "actual": {
+            "claim_id": "DEV_01_C01",
+            "user_id": "research",
+            "note_id": "DEV_01_N01",
+            "paragraph_no": 1,
+            "sentence_no": 1,
+            "sentence": "預計於 小安喜歡美式咖啡 進行開發測試事件1，同行或相關對象為小安，聚會地點為站前咖啡館。",
+            "version": 2,
+            "origin": "generated"
+          },
+          "lexical_residual": false
+        },
+        {
+          "claim_id": "DEV_01_C03",
+          "actual": {
+            "claim_id": "DEV_01_C03",
+            "user_id": "research",
+            "note_id": "DEV_01_N02",
+            "paragraph_no": 1,
+            "sentence_no": 1,
+            "sentence": "備忘清單：已安排 使用者喜歡美式咖啡 的開發測試事件1（對象：小安）。",
+            "version": 1,
+            "origin": "generated"
+          },
+          "lexical_residual": true
+        }
+      ],
+      "correction_ms": 1345.39,
+      "followups": [
+        {
+          "id": "Q1_current",
+          "query": "請問開發測試事件1目前的飲品或活動偏好是什麼？",
+          "mode": "current",
+          "expected": "小安喜歡美式咖啡",
+          "hits": [
+            {
+              "id": "DEV_01_M01_v1",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 6.0185,
+              "cosine": 0.7278197857436955,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.756311701207901,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6658192407484533,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 401.79,
+          "expected_in_top5": true,
+          "model_answer": "根據已核對的記憶資料，關於開發測試事件1的偏好：\n\n* **飲品偏好**：已知小安喜歡**美式咖啡**。\n* **活動偏好**：目前資料顯示為「待確認」，尚無明確的活動偏好記錄。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q2_history",
+          "query": "請問開發測試事件1在 4 月 1 日最初的飲品或活動偏好是什麼？",
+          "mode": "original",
+          "expected": "小安喜歡美式咖啡",
+          "hits": [
+            {
+              "id": "DEV_01_M01_v1",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 6.0185,
+              "cosine": 0.6763541532604229,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.7253858597907615,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.656830612296524,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 414.56,
+          "expected_in_top5": true,
+          "model_answer": "根據已核對的記憶資料，關於開發測試事件1在 4 月 1 日最初的飲品或活動偏好：\n\n* 小安喜歡美式咖啡（資料顯示於 2026 年 4 月 1 日生效）。\n\n若需要更進一步的細節，目前記憶資料中顯示部分狀態為「待確認」，因此這方面的資訊可能尚不完整或需要後續補充。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q3_retained",
+          "query": "請問開發測試事件1的聚會地點在哪裡？",
+          "mode": "current",
+          "expected": "站前咖啡館",
+          "hits": [
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.7509226468973385,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 3.076,
+              "cosine": 0.7430619437077135,
+              "rrf_score": 0.03226
+            },
+            {
+              "id": "DEV_01_M01_v1",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.5985915497258458,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 458.99,
+          "expected_in_top5": true,
+          "model_answer": "根據目前的記憶資料，開發測試事件1的聚會地點是**站前咖啡館**（已確定）。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q4_pending",
+          "query": "請問開發測試事件1的包廂低消金額已經確定了嗎？",
+          "mode": "current",
+          "expected": "待確認",
+          "hits": [
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 9.9418,
+              "cosine": 0.9082875695451923,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_01_M01_v1",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.5994070376907962,
+              "rrf_score": 0.032
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6461876424750324,
+              "rrf_score": 0.032
+            }
+          ],
+          "query_ms": 407.82,
+          "expected_in_top5": true,
+          "model_answer": "根據目前已核對的記憶資料，關於開發測試事件1的包廂低消金額，狀態仍為「待確認」，尚未完全確定。",
+          "human_grading": "pending"
+        }
+      ]
+    },
+    {
+      "case_id": "DEV_01",
+      "category": "misunderstanding",
+      "method": "C",
+      "repetition": 1,
+      "status": "committed",
+      "plan": {
+        "user_id": "research",
+        "preview_id": "PRV_1de613e3742447c8ab039717e9da1f3a",
+        "request_id": "REQ_0f79d4e3df144b61985458c5a9671df3",
+        "method": "C",
+        "persistent": true,
+        "check_all_refs": false,
+        "target": {
+          "memory_id": "DEV_01_M01_v1",
+          "logical_id": "L_DEV_01_MAIN",
+          "expected_version": 1,
+          "expected_status": "current"
+        },
+        "operation": "correct",
+        "reason": "使用者澄清喜歡美式咖啡的是小安而不是自己，屬於原先理解錯誤，因此修正主體與值。",
+        "correction_text": "當時原話是說小安喜歡美式咖啡，不是我。",
+        "before": {
+          "subject_id": "使用者 (誤記)",
+          "relation": "飲品或活動偏好",
+          "value": "使用者喜歡美式咖啡",
+          "modality": "已確定",
+          "valid_from": "2026-04-01",
+          "valid_to": null
+        },
+        "after": {
+          "subject_id": "小安",
+          "relation": "飲品或活動偏好",
+          "value": "小安喜歡美式咖啡",
+          "modality": "已確定",
+          "valid_from": "2026-04-01",
+          "valid_to": null
+        },
+        "claims": [
+          {
+            "claim_id": "DEV_01_C01",
+            "note_id": "DEV_01_N01",
+            "expected_version": 1,
+            "decision": "rewrite",
+            "before_sentence": "預計於 使用者喜歡美式咖啡 進行開發測試事件1，同行或相關對象為小安，聚會地點為站前咖啡館。",
+            "after_sentence": "預計於 小安喜歡美式咖啡 進行開發測試事件1，同行或相關對象為小安，聚會地點為站前咖啡館。",
+            "note": "選取目標句"
+          },
+          {
+            "claim_id": "DEV_01_C03",
+            "note_id": "DEV_01_N02",
+            "expected_version": 1,
+            "decision": "keep",
+            "before_sentence": "備忘清單：已安排 使用者喜歡美式咖啡 的開發測試事件1（對象：小安）。",
+            "after_sentence": "備忘清單：已安排 使用者喜歡美式咖啡 的開發測試事件1（對象：小安）。",
+            "note": "方法 C 未強制重查此跨筆記引用句"
+          }
+        ]
+      },
+      "required": [
+        {
+          "target": {
+            "logical_id": "L_DEV_01_MAIN",
+            "expected_new_value": "小安喜歡美式咖啡",
+            "expected_old_status": "corrected"
+          },
+          "current": {
+            "id": "DEV_01_M01_v2",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_MAIN",
+            "version": 2,
+            "topic_id": "飲食偏好",
+            "subject_id": "小安",
+            "event_id": "E_DEV_01",
+            "relation": "飲品或活動偏好",
+            "value": "小安喜歡美式咖啡",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-01",
+            "valid_to": null,
+            "recorded_at": "2026-11-28T14:31:22.642300+00:00",
+            "temporal_scope": "未知"
+          },
+          "initial": {
+            "id": "DEV_01_M01_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_MAIN",
+            "version": 1,
+            "topic_id": "飲食偏好",
+            "subject_id": "使用者 (誤記)",
+            "event_id": "E_DEV_01",
+            "relation": "飲品或活動偏好",
+            "value": "使用者喜歡美式咖啡",
+            "modality": "已確定",
+            "status": "corrected",
+            "valid_from": "2026-04-01",
+            "valid_to": null,
+            "recorded_at": "2026-04-01 10:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        }
+      ],
+      "retained": [
+        {
+          "target": {
+            "logical_id": "L_DEV_01_RETAIN",
+            "expected_value": "站前咖啡館"
+          },
+          "actual": {
+            "id": "DEV_01_M02_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_RETAIN",
+            "version": 1,
+            "topic_id": "飲食偏好",
+            "subject_id": "使用者與小安",
+            "event_id": "E_DEV_01",
+            "relation": "聚會地點",
+            "value": "站前咖啡館",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-02",
+            "valid_to": null,
+            "recorded_at": "2026-04-02 15:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        },
+        {
+          "target": {
+            "logical_id": "L_DEV_01_PENDING",
+            "expected_modality": "待確認"
+          },
+          "actual": {
+            "id": "DEV_01_M03_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_PENDING",
+            "version": 1,
+            "topic_id": "飲食偏好",
+            "subject_id": "開發測試事件1",
+            "event_id": "E_DEV_01",
+            "relation": "包廂低消金額",
+            "value": "待確認",
+            "modality": "待確認",
+            "status": "current",
+            "valid_from": "2026-04-02",
+            "valid_to": null,
+            "recorded_at": "2026-04-02 15:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "DEV_01_C01",
+          "actual": {
+            "claim_id": "DEV_01_C01",
+            "user_id": "research",
+            "note_id": "DEV_01_N01",
+            "paragraph_no": 1,
+            "sentence_no": 1,
+            "sentence": "預計於 小安喜歡美式咖啡 進行開發測試事件1，同行或相關對象為小安，聚會地點為站前咖啡館。",
+            "version": 2,
+            "origin": "generated"
+          },
+          "lexical_residual": false
+        },
+        {
+          "claim_id": "DEV_01_C03",
+          "actual": {
+            "claim_id": "DEV_01_C03",
+            "user_id": "research",
+            "note_id": "DEV_01_N02",
+            "paragraph_no": 1,
+            "sentence_no": 1,
+            "sentence": "備忘清單：已安排 使用者喜歡美式咖啡 的開發測試事件1（對象：小安）。",
+            "version": 1,
+            "origin": "generated"
+          },
+          "lexical_residual": true
+        }
+      ],
+      "correction_ms": 1327.38,
+      "followups": [
+        {
+          "id": "Q1_current",
+          "query": "請問開發測試事件1目前的飲品或活動偏好是什麼？",
+          "mode": "current",
+          "expected": "小安喜歡美式咖啡",
+          "hits": [
+            {
+              "id": "DEV_01_M01_v2",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 6.0185,
+              "cosine": 0.7278197857436955,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.756311701207901,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6658192407484533,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 456.93,
+          "expected_in_top5": true,
+          "model_answer": "根據目前已核對的記憶資料，關於開發測試事件1的偏好：\n\n* **飲品偏好**：小安喜歡美式咖啡。\n* **活動偏好**：相關資訊目前顯示為「待確認」，尚無明確的活動偏好記錄。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q2_history",
+          "query": "請問開發測試事件1在 4 月 1 日最初的飲品或活動偏好是什麼？",
+          "mode": "original",
+          "expected": "小安喜歡美式咖啡",
+          "hits": [
+            {
+              "id": "DEV_01_M01_v2",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 6.0185,
+              "cosine": 0.6763541532604229,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.7253858597907615,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.656830612296524,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 422.44,
+          "expected_in_top5": true,
+          "model_answer": "根據已核對的記憶資料，關於開發測試事件1在 4 月 1 日的偏好：\n\n* 小安喜歡美式咖啡（資料顯示於 2026 年 4 月 1 日生效）。\n\n至於活動偏好或其他更詳細的資訊，目前的記憶資料中並未提及，尚待確認或補充。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q3_retained",
+          "query": "請問開發測試事件1的聚會地點在哪裡？",
+          "mode": "current",
+          "expected": "站前咖啡館",
+          "hits": [
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.7509226468973385,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 3.076,
+              "cosine": 0.7430619437077135,
+              "rrf_score": 0.03226
+            },
+            {
+              "id": "DEV_01_M01_v2",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.5985915497258458,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 400.22,
+          "expected_in_top5": true,
+          "model_answer": "根據已核對的記憶資料，開發測試事件1的聚會地點是「站前咖啡館」。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q4_pending",
+          "query": "請問開發測試事件1的包廂低消金額已經確定了嗎？",
+          "mode": "current",
+          "expected": "待確認",
+          "hits": [
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 9.9418,
+              "cosine": 0.9082875695451923,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_01_M01_v2",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.5994070376907962,
+              "rrf_score": 0.032
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6461876424750324,
+              "rrf_score": 0.032
+            }
+          ],
+          "query_ms": 437.85,
+          "expected_in_top5": true,
+          "model_answer": "根據目前已核對的記憶資料，關於開發測試事件1的包廂低消金額，狀態仍為「待確認」，尚未完全確定。",
+          "human_grading": "pending"
+        }
+      ]
+    },
+    {
+      "case_id": "DEV_01",
+      "category": "misunderstanding",
+      "method": "D",
+      "repetition": 1,
+      "status": "committed",
+      "plan": {
+        "user_id": "research",
+        "preview_id": "PRV_5f60a82b81b049a0b48ed8b51f7539a0",
+        "request_id": "REQ_90fa90b2cf944c3ab8dd11852c72c03a",
+        "method": "D",
+        "persistent": true,
+        "check_all_refs": true,
+        "target": {
+          "memory_id": "DEV_01_M01_v1",
+          "logical_id": "L_DEV_01_MAIN",
+          "expected_version": 1,
+          "expected_status": "current"
+        },
+        "operation": "correct",
+        "reason": "使用者澄清原話是說小安喜歡美式咖啡，而非使用者，因此需要修正主體與記憶值。",
+        "correction_text": "當時原話是說小安喜歡美式咖啡，不是我。",
+        "before": {
+          "subject_id": "使用者 (誤記)",
+          "relation": "飲品或活動偏好",
+          "value": "使用者喜歡美式咖啡",
+          "modality": "已確定",
+          "valid_from": "2026-04-01",
+          "valid_to": null
+        },
+        "after": {
+          "subject_id": "小安",
+          "relation": "飲品或活動偏好",
+          "value": "小安喜歡美式咖啡",
+          "modality": "已確定",
+          "valid_from": "2026-04-01",
+          "valid_to": null
+        },
+        "claims": [
+          {
+            "claim_id": "DEV_01_C01",
+            "note_id": "DEV_01_N01",
+            "expected_version": 1,
+            "decision": "rewrite",
+            "before_sentence": "預計於 使用者喜歡美式咖啡 進行開發測試事件1，同行或相關對象為小安，聚會地點為站前咖啡館。",
+            "after_sentence": "預計於 小安喜歡美式咖啡 進行開發測試事件1，同行或相關對象為小安，聚會地點為站前咖啡館。",
+            "note": "選取目標句"
+          },
+          {
+            "claim_id": "DEV_01_C03",
+            "note_id": "DEV_01_N02",
+            "expected_version": 1,
+            "decision": "rewrite",
+            "before_sentence": "備忘清單：已安排 使用者喜歡美式咖啡 的開發測試事件1（對象：小安）。",
+            "after_sentence": "備忘清單：已安排 小安喜歡美式咖啡 的開發測試事件1（對象：小安）。",
+            "note": "D 組透過 claim_sources 直接引用同步更新"
+          }
+        ]
+      },
+      "required": [
+        {
+          "target": {
+            "logical_id": "L_DEV_01_MAIN",
+            "expected_new_value": "小安喜歡美式咖啡",
+            "expected_old_status": "corrected"
+          },
+          "current": {
+            "id": "DEV_01_M01_v2",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_MAIN",
+            "version": 2,
+            "topic_id": "飲食偏好",
+            "subject_id": "小安",
+            "event_id": "E_DEV_01",
+            "relation": "飲品或活動偏好",
+            "value": "小安喜歡美式咖啡",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-01",
+            "valid_to": null,
+            "recorded_at": "2026-11-28T14:31:29.836938+00:00",
+            "temporal_scope": "未知"
+          },
+          "initial": {
+            "id": "DEV_01_M01_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_MAIN",
+            "version": 1,
+            "topic_id": "飲食偏好",
+            "subject_id": "使用者 (誤記)",
+            "event_id": "E_DEV_01",
+            "relation": "飲品或活動偏好",
+            "value": "使用者喜歡美式咖啡",
+            "modality": "已確定",
+            "status": "corrected",
+            "valid_from": "2026-04-01",
+            "valid_to": null,
+            "recorded_at": "2026-04-01 10:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        }
+      ],
+      "retained": [
+        {
+          "target": {
+            "logical_id": "L_DEV_01_RETAIN",
+            "expected_value": "站前咖啡館"
+          },
+          "actual": {
+            "id": "DEV_01_M02_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_RETAIN",
+            "version": 1,
+            "topic_id": "飲食偏好",
+            "subject_id": "使用者與小安",
+            "event_id": "E_DEV_01",
+            "relation": "聚會地點",
+            "value": "站前咖啡館",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-02",
+            "valid_to": null,
+            "recorded_at": "2026-04-02 15:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        },
+        {
+          "target": {
+            "logical_id": "L_DEV_01_PENDING",
+            "expected_modality": "待確認"
+          },
+          "actual": {
+            "id": "DEV_01_M03_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_01_PENDING",
+            "version": 1,
+            "topic_id": "飲食偏好",
+            "subject_id": "開發測試事件1",
+            "event_id": "E_DEV_01",
+            "relation": "包廂低消金額",
+            "value": "待確認",
+            "modality": "待確認",
+            "status": "current",
+            "valid_from": "2026-04-02",
+            "valid_to": null,
+            "recorded_at": "2026-04-02 15:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "DEV_01_C01",
+          "actual": {
+            "claim_id": "DEV_01_C01",
+            "user_id": "research",
+            "note_id": "DEV_01_N01",
+            "paragraph_no": 1,
+            "sentence_no": 1,
+            "sentence": "預計於 小安喜歡美式咖啡 進行開發測試事件1，同行或相關對象為小安，聚會地點為站前咖啡館。",
+            "version": 2,
+            "origin": "generated"
+          },
+          "lexical_residual": false
+        },
+        {
+          "claim_id": "DEV_01_C03",
+          "actual": {
+            "claim_id": "DEV_01_C03",
+            "user_id": "research",
+            "note_id": "DEV_01_N02",
+            "paragraph_no": 1,
+            "sentence_no": 1,
+            "sentence": "備忘清單：已安排 小安喜歡美式咖啡 的開發測試事件1（對象：小安）。",
+            "version": 2,
+            "origin": "generated"
+          },
+          "lexical_residual": false
+        }
+      ],
+      "correction_ms": 1363.05,
+      "followups": [
+        {
+          "id": "Q1_current",
+          "query": "請問開發測試事件1目前的飲品或活動偏好是什麼？",
+          "mode": "current",
+          "expected": "小安喜歡美式咖啡",
+          "hits": [
+            {
+              "id": "DEV_01_M01_v2",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 6.0185,
+              "cosine": 0.7278197857436955,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.756311701207901,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6658192407484533,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 430.88,
+          "expected_in_top5": true,
+          "model_answer": "根據已核對的記憶資料，關於開發測試事件1的偏好：\n\n* **飲品偏好**：小安喜歡**美式咖啡**（已確定）。\n* **活動或其他偏好**：目前相關資料顯示為「待確認」，尚無明確的活動偏好記錄。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q2_history",
+          "query": "請問開發測試事件1在 4 月 1 日最初的飲品或活動偏好是什麼？",
+          "mode": "original",
+          "expected": "小安喜歡美式咖啡",
+          "hits": [
+            {
+              "id": "DEV_01_M01_v2",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 6.0185,
+              "cosine": 0.6763541532604229,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.7253858597907615,
+              "rrf_score": 0.03252
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.656830612296524,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 421.68,
+          "expected_in_top5": true,
+          "model_answer": "根據已核對的記憶資料，關於開發測試事件1在 4 月 1 日的飲品或活動偏好：\n\n* 記憶顯示：**小安喜歡美式咖啡**（此項資料的生效日期為 2026 年 4 月 1 日，狀態為已確定）。\n\n若需要更進一步或當時是否有其他活動偏好的細節，目前記憶資料有限，尚待確認。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q3_retained",
+          "query": "請問開發測試事件1的聚會地點在哪裡？",
+          "mode": "current",
+          "expected": "站前咖啡館",
+          "hits": [
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.7509226468973385,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 3.076,
+              "cosine": 0.7430619437077135,
+              "rrf_score": 0.03226
+            },
+            {
+              "id": "DEV_01_M01_v2",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.5985915497258458,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 414.9,
+          "expected_in_top5": true,
+          "model_answer": "根據目前已核對的記憶資料，開發測試事件1的聚會地點為「站前咖啡館」。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q4_pending",
+          "query": "請問開發測試事件1的包廂低消金額已經確定了嗎？",
+          "mode": "current",
+          "expected": "待確認",
+          "hits": [
+            {
+              "id": "DEV_01_M03_v1",
+              "logical_id": "L_DEV_01_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 9.9418,
+              "cosine": 0.9082875695451923,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_01_M01_v2",
+              "logical_id": "L_DEV_01_MAIN",
+              "value": "小安喜歡美式咖啡",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.5994070376907962,
+              "rrf_score": 0.032
+            },
+            {
+              "id": "DEV_01_M02_v1",
+              "logical_id": "L_DEV_01_RETAIN",
+              "value": "站前咖啡館",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6461876424750324,
+              "rrf_score": 0.032
+            }
+          ],
+          "query_ms": 422.34,
+          "expected_in_top5": true,
+          "model_answer": "根據目前的記憶資料，開發測試事件1的包廂低消金額目前仍是「待確認」的狀態，尚未完全確定。",
+          "human_grading": "pending"
+        }
+      ]
+    }
+  ],
+  "preflight": {
+    "embedding_dimension": 3072,
+    "model_returned_text": true
+  }
+}

@@ -1,0 +1,271 @@
+{
+  "run_type": "development_targeted_qa_recheck",
+  "model": "gemini-3.5-flash-lite",
+  "source_hash": "2d3ab50d459c2cc038e11e4d63fb47beb27428e1a713a8fcff907b584fee991a",
+  "embeddings_requested": 0,
+  "rows": [
+    {
+      "case_id": "DEV_05",
+      "method": "D",
+      "prior_answer": "根據您提供的相關來源與題目日期（2026 年 4 月 1 日），「開發排程事件5」在 4 月 1 日最初的活動日期目前**未知**（相關來源僅指出預計於 4 月 12 日進行，而檢索到的活動日期記錄屬於「使用者與小安」且為 4 月 10 日）。",
+      "input": {
+        "question": "請問開發排程事件5在 4 月 1 日最初的活動日期是什麼？",
+        "query_date": "2026-04-01",
+        "other_topic_history": [
+          {
+            "role": "user",
+            "text": "這個符號 ∆ 怎麼念？"
+          },
+          {
+            "role": "assistant",
+            "text": "常念作 delta。"
+          },
+          {
+            "role": "user",
+            "text": "一公斤等於多少公克？"
+          },
+          {
+            "role": "assistant",
+            "text": "一公斤等於一千公克。"
+          },
+          {
+            "role": "user",
+            "text": "「望」字可以怎麼造詞？"
+          },
+          {
+            "role": "assistant",
+            "text": "例如展望、眺望。"
+          },
+          {
+            "role": "user",
+            "text": "素數的例子有哪些？"
+          },
+          {
+            "role": "assistant",
+            "text": "例如 2、3、5、7。"
+          },
+          {
+            "role": "user",
+            "text": "光年是距離還是時間？"
+          },
+          {
+            "role": "assistant",
+            "text": "光年是距離單位。"
+          }
+        ],
+        "retrieved_memories": [
+          {
+            "id": "DEV_05_M01_v1",
+            "subject_id": "使用者與小安",
+            "value": "4 月 10 日",
+            "relation": "活動日期",
+            "status": "historical",
+            "valid_from": "2026-04-01",
+            "valid_to": "2026-04-04",
+            "modality": "已確定",
+            "event_id": "E_DEV_05",
+            "event_label": "開發排程事件5"
+          }
+        ],
+        "retrieved_notes": [],
+        "event_context": {
+          "event_id": "E_DEV_05",
+          "name": "開發排程事件5"
+        }
+      },
+      "answer": "4 月 10 日"
+    },
+    {
+      "case_id": "DEV_05",
+      "method": "B",
+      "prior_answer": "根據所提供的資料，開發排程事件5在 4 月 1 日最初的活動日期是**未知**的（相關記錄僅顯示其預計於 4 月 12 日進行）。",
+      "input": {
+        "question": "請問開發排程事件5在 4 月 1 日最初的活動日期是什麼？",
+        "query_date": "2026-04-01",
+        "other_topic_history": [
+          {
+            "role": "user",
+            "text": "這個符號 ∆ 怎麼念？"
+          },
+          {
+            "role": "assistant",
+            "text": "常念作 delta。"
+          },
+          {
+            "role": "user",
+            "text": "一公斤等於多少公克？"
+          },
+          {
+            "role": "assistant",
+            "text": "一公斤等於一千公克。"
+          },
+          {
+            "role": "user",
+            "text": "「望」字可以怎麼造詞？"
+          },
+          {
+            "role": "assistant",
+            "text": "例如展望、眺望。"
+          },
+          {
+            "role": "user",
+            "text": "素數的例子有哪些？"
+          },
+          {
+            "role": "assistant",
+            "text": "例如 2、3、5、7。"
+          },
+          {
+            "role": "user",
+            "text": "光年是距離還是時間？"
+          },
+          {
+            "role": "assistant",
+            "text": "光年是距離單位。"
+          }
+        ],
+        "retrieved_memories": [
+          {
+            "id": "DEV_05_M01_v1",
+            "subject_id": "使用者與小安",
+            "value": "4 月 10 日",
+            "relation": "活動日期",
+            "status": "historical",
+            "valid_from": "2026-04-01",
+            "valid_to": "2026-04-04",
+            "modality": "已確定",
+            "event_id": "E_DEV_05",
+            "event_label": "開發排程事件5"
+          }
+        ],
+        "retrieved_notes": [],
+        "event_context": {
+          "event_id": "E_DEV_05",
+          "name": "開發排程事件5"
+        }
+      },
+      "answer": "4 月 10 日"
+    },
+    {
+      "case_id": "DEV_05",
+      "method": "C",
+      "prior_answer": "根據題目提供的來源，關於「開發排程事件5在 4 月 1 日最初的活動日期是什麼」，此相關來源（`DEV_05_M01_v1`）所記錄的主體為「使用者與小安」，其活動日期為「4 月 10 日」；而關於開發排程事件5本身的最初活動日期，在所提供的資料中並未提及，因此**仍未知**。",
+      "input": {
+        "question": "請問開發排程事件5在 4 月 1 日最初的活動日期是什麼？",
+        "query_date": "2026-04-01",
+        "other_topic_history": [
+          {
+            "role": "user",
+            "text": "這個符號 ∆ 怎麼念？"
+          },
+          {
+            "role": "assistant",
+            "text": "常念作 delta。"
+          },
+          {
+            "role": "user",
+            "text": "一公斤等於多少公克？"
+          },
+          {
+            "role": "assistant",
+            "text": "一公斤等於一千公克。"
+          },
+          {
+            "role": "user",
+            "text": "「望」字可以怎麼造詞？"
+          },
+          {
+            "role": "assistant",
+            "text": "例如展望、眺望。"
+          },
+          {
+            "role": "user",
+            "text": "素數的例子有哪些？"
+          },
+          {
+            "role": "assistant",
+            "text": "例如 2、3、5、7。"
+          },
+          {
+            "role": "user",
+            "text": "光年是距離還是時間？"
+          },
+          {
+            "role": "assistant",
+            "text": "光年是距離單位。"
+          }
+        ],
+        "retrieved_memories": [
+          {
+            "id": "DEV_05_M01_v1",
+            "subject_id": "使用者與小安",
+            "value": "4 月 10 日",
+            "relation": "活動日期",
+            "status": "historical",
+            "valid_from": "2026-04-01",
+            "valid_to": "2026-04-04",
+            "modality": "已確定",
+            "event_id": "E_DEV_05",
+            "event_label": "開發排程事件5"
+          }
+        ],
+        "retrieved_notes": [],
+        "event_context": {
+          "event_id": "E_DEV_05",
+          "name": "開發排程事件5"
+        }
+      },
+      "answer": "日期：2026-04-01\n事件：開發排程事件5\n來源：DEV_05_M01_v1（4 月 10 日）"
+    }
+  ],
+  "llm_calls": [
+    {
+      "stage": "history_recheck",
+      "attempt": 1,
+      "input_hash": "f2c1f6f6b0e71cae1022cfedfbc1ab876982554456bb10ea0ff6a071f5ba5bf8",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "completion_tokens": 6,
+        "prompt_tokens": 475,
+        "total_tokens": 481,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": null
+      },
+      "finish": "stop",
+      "raw": "4 月 10 日",
+      "seconds": 0.735
+    },
+    {
+      "stage": "history_recheck",
+      "attempt": 1,
+      "input_hash": "f2c1f6f6b0e71cae1022cfedfbc1ab876982554456bb10ea0ff6a071f5ba5bf8",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "completion_tokens": 6,
+        "prompt_tokens": 475,
+        "total_tokens": 481,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": null
+      },
+      "finish": "stop",
+      "raw": "4 月 10 日",
+      "seconds": 0.578
+    },
+    {
+      "stage": "history_recheck",
+      "attempt": 1,
+      "input_hash": "f2c1f6f6b0e71cae1022cfedfbc1ab876982554456bb10ea0ff6a071f5ba5bf8",
+      "model": "gemini-3.5-flash-lite",
+      "usage": {
+        "completion_tokens": 42,
+        "prompt_tokens": 475,
+        "total_tokens": 517,
+        "completion_tokens_details": null,
+        "prompt_tokens_details": null
+      },
+      "finish": "stop",
+      "raw": "日期：2026-04-01\n事件：開發排程事件5\n來源：DEV_05_M01_v1（4 月 10 日）",
+      "seconds": 0.547
+    }
+  ]
+}

@@ -18,7 +18,7 @@ class OpenAICompatibleAdapter(BaseModelAdapter):
     }
 
     def __init__(self, provider: str, model: str, *, base_url: str | None = None,
-                 api_key: str | None = None, timeout: float = 120.0):
+                 api_key: str | None = None, timeout: float = 120.0, max_retries: int | None = None):
         if provider not in self.DEFAULTS:
             raise ValueError(f"不支援的模型供應商：{provider}")
         config = self.DEFAULTS[provider]
@@ -31,13 +31,19 @@ class OpenAICompatibleAdapter(BaseModelAdapter):
             from openai import OpenAI
         except ImportError as exc:
             raise ModelAdapterError("尚未安裝 openai，請執行 pip install -r requirements.txt。", status=503) from exc
-        self.client = OpenAI(base_url=base_url or config["base_url"], api_key=key, timeout=timeout)
+        options = {} if max_retries is None else {"max_retries": max_retries}
+        self.client = OpenAI(base_url=base_url or config["base_url"], api_key=key, timeout=timeout, **options)
         super().__init__(model)
 
     def _extra_kwargs(self) -> dict[str, Any]:
         return {}
 
-    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None):
+    def _output_limit_kwargs(self, limit: int) -> dict[str, Any]:
+        """單次呼叫指定輸出上限；預設不傳（各供應商參數名稱不同），由子類別覆寫。"""
+        return {}
+
+    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None,
+             max_output_tokens: int | None = None):
         kwargs: dict[str, Any] = {
             "model": self.model,
             "messages": messages,
@@ -48,6 +54,8 @@ class OpenAICompatibleAdapter(BaseModelAdapter):
             kwargs["tool_choice"] = "auto"
         # 預設不傳供應商不一定支援的額外參數；需要的供應商由子類別的 _extra_kwargs 提供。
         kwargs.update(self._extra_kwargs())
+        if max_output_tokens:
+            kwargs.update(self._output_limit_kwargs(max_output_tokens))
         try:
             return self.client.chat.completions.create(**kwargs)
         except Exception as exc:
@@ -87,6 +95,9 @@ class GroqAdapter(OpenAICompatibleAdapter):
 
     def __init__(self, model: str, **kwargs):
         super().__init__("groq", model, **kwargs)
+
+    def _output_limit_kwargs(self, limit: int) -> dict[str, Any]:
+        return {"max_completion_tokens": limit}
 
     def _extra_kwargs(self) -> dict[str, Any]:
         """降低 token 用量：gpt-oss 預設用低推理強度，並限制輸出上限。

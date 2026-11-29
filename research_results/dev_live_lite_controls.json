@@ -1,0 +1,1184 @@
+{
+  "dataset": "dev_12_cases.json",
+  "dataset_sha256": "909b118646c2bf6754b18d0fe095b3c1f0cbb06911a5bee4f24f88c697b8682e",
+  "run_type": "live_ungraded",
+  "model": "gemini-3.5-flash-lite",
+  "embedding": "gemini:gemini-embedding-001",
+  "repeats": 1,
+  "case_ids": [
+    "DEV_05",
+    "DEV_09"
+  ],
+  "rows": [
+    {
+      "case_id": "DEV_05",
+      "category": "state_change",
+      "method": "RQ1",
+      "repetition": 1,
+      "extraction": {
+        "pending": 3,
+        "skipped": 0,
+        "processed": 3,
+        "facts": 8,
+        "stored": 8,
+        "duplicates": 0,
+        "reviews": 0,
+        "discarded": 0,
+        "error": null
+      },
+      "claims": [
+        {
+          "title": "人物關係",
+          "note_id": "TOPIC_39d8f3dc84fe2164ec115cbf",
+          "claim_id": "TC_4b828c106655d46d38a6d2a0",
+          "sentence": "我的人際互動是小安。",
+          "memory_id": "MEM_A89F17D16B714AF4"
+        },
+        {
+          "title": "與小安在展館入口的安排",
+          "note_id": "TOPIC_c9759ef5bd9ddc5a47a81718",
+          "claim_id": "TC_0c3737bc411dfdb972f5a0f1",
+          "sentence": "我的行程狀態是確認過。",
+          "memory_id": "MEM_32A20F6BD17C433C"
+        },
+        {
+          "title": "與小安在展館入口的安排",
+          "note_id": "TOPIC_c9759ef5bd9ddc5a47a81718",
+          "claim_id": "TC_f0b3f5edbe194060006aad11",
+          "sentence": "小安的會面地點是展館入口。",
+          "memory_id": "MEM_0D1082FF97824A1E"
+        },
+        {
+          "title": "開發排程事件5",
+          "note_id": "TOPIC_60bf88f2b74037de3a5f175d",
+          "claim_id": "TC_f3efc0355adc3a0067ce7477",
+          "sentence": "我的討論事項是開發排程事件5。",
+          "memory_id": "MEM_6AC976BEEF714652"
+        },
+        {
+          "title": "開發排程事件5",
+          "note_id": "TOPIC_60bf88f2b74037de3a5f175d",
+          "claim_id": "TC_33275f532846dad1ea90c397",
+          "sentence": "我的活動日期是4 月 10 日。",
+          "memory_id": "MEM_F94174B7E3CF48A4"
+        },
+        {
+          "title": "開發排程事件5",
+          "note_id": "TOPIC_60bf88f2b74037de3a5f175d",
+          "claim_id": "TC_4a282951c7d4025db0880f95",
+          "sentence": "開發排程事件5的集合地點是展館入口。",
+          "memory_id": "MEM_F429F04054CF4AC8"
+        },
+        {
+          "title": "開發排程事件5",
+          "note_id": "TOPIC_60bf88f2b74037de3a5f175d",
+          "claim_id": "TC_acc409dbade6f2ed17716407",
+          "sentence": "開發排程事件5的門票票價查詢是待查（意向）。",
+          "memory_id": "MEM_E4960C8926494CD4"
+        },
+        {
+          "title": "開發排程事件5",
+          "note_id": "TOPIC_60bf88f2b74037de3a5f175d",
+          "claim_id": "TC_d9fe1a2fa81014e330b14cfd",
+          "sentence": "我的行程狀態是確認過。",
+          "memory_id": "MEM_56F17C2E6C8847BE"
+        }
+      ],
+      "memories": [
+        {
+          "id": "MEM_0D1082FF97824A1E",
+          "user_id": "research",
+          "logical_id": "LOG_5210FA343683499C",
+          "version": 1,
+          "topic_id": "人物關係",
+          "subject_id": "小安",
+          "event_id": "與小安在展館入口的安排",
+          "relation": "會面地點",
+          "value": "展館入口",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-03",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:37:02.475726+00:00",
+          "temporal_scope": "單次事件",
+          "sources": [
+            {
+              "message_id": "DEV_05_U13",
+              "quote": "目前開發排程事件5跟小安在展館入口的安排都確認過了。",
+              "role": "user",
+              "message_text": "目前開發排程事件5跟小安在展館入口的安排都確認過了。",
+              "sent_at": "2026-04-03 20:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_32A20F6BD17C433C",
+          "user_id": "research",
+          "logical_id": "LOG_8CD46AD796D74561",
+          "version": 1,
+          "topic_id": "事件",
+          "subject_id": "使用者",
+          "event_id": "與小安在展館入口的安排",
+          "relation": "行程狀態",
+          "value": "確認過",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-03",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:37:01.986834+00:00",
+          "temporal_scope": "單次事件",
+          "sources": [
+            {
+              "message_id": "DEV_05_U13",
+              "quote": "目前開發排程事件5跟小安在展館入口的安排都確認過了。",
+              "role": "user",
+              "message_text": "目前開發排程事件5跟小安在展館入口的安排都確認過了。",
+              "sent_at": "2026-04-03 20:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_56F17C2E6C8847BE",
+          "user_id": "research",
+          "logical_id": "LOG_DC3C3742BF3D4FDB",
+          "version": 1,
+          "topic_id": "事件",
+          "subject_id": "使用者",
+          "event_id": "開發排程事件5",
+          "relation": "行程狀態",
+          "value": "確認過",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-03",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:37:01.449503+00:00",
+          "temporal_scope": "單次事件",
+          "sources": [
+            {
+              "message_id": "DEV_05_U13",
+              "quote": "目前開發排程事件5跟小安在展館入口的安排都確認過了。",
+              "role": "user",
+              "message_text": "目前開發排程事件5跟小安在展館入口的安排都確認過了。",
+              "sent_at": "2026-04-03 20:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_E4960C8926494CD4",
+          "user_id": "research",
+          "logical_id": "LOG_515F48B8ABBA4597",
+          "version": 1,
+          "topic_id": "其他",
+          "subject_id": "開發排程事件5",
+          "event_id": "開發排程事件5",
+          "relation": "門票票價查詢",
+          "value": "待查",
+          "modality": "意向",
+          "status": "current",
+          "valid_from": "2026-04-02",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:36:59.549342+00:00",
+          "temporal_scope": "未知",
+          "sources": [
+            {
+              "message_id": "DEV_05_U07",
+              "quote": "至於門票票價我還要再查一下",
+              "role": "user",
+              "message_text": "補充一下，開發排程事件5的集合地點在展館入口，至於門票票價我還要再查一下。",
+              "sent_at": "2026-04-02 15:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_F429F04054CF4AC8",
+          "user_id": "research",
+          "logical_id": "LOG_4D0264DA7A6244EE",
+          "version": 1,
+          "topic_id": "地點",
+          "subject_id": "開發排程事件5",
+          "event_id": "開發排程事件5",
+          "relation": "集合地點",
+          "value": "展館入口",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-02",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:36:59.076182+00:00",
+          "temporal_scope": "未知",
+          "sources": [
+            {
+              "message_id": "DEV_05_U07",
+              "quote": "開發排程事件5的集合地點在展館入口",
+              "role": "user",
+              "message_text": "補充一下，開發排程事件5的集合地點在展館入口，至於門票票價我還要再查一下。",
+              "sent_at": "2026-04-02 15:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_F94174B7E3CF48A4",
+          "user_id": "research",
+          "logical_id": "LOG_D9417FE8CC214EF2",
+          "version": 1,
+          "topic_id": "日期",
+          "subject_id": "使用者",
+          "event_id": "開發排程事件5",
+          "relation": "活動日期",
+          "value": "4 月 10 日",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-01",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:36:57.372012+00:00",
+          "temporal_scope": "單次事件",
+          "sources": [
+            {
+              "message_id": "DEV_05_U01",
+              "quote": "我跟小安討論了開發排程事件5，活動日期是 4 月 10 日。",
+              "role": "user",
+              "message_text": "我跟小安討論了開發排程事件5，活動日期是 4 月 10 日。",
+              "sent_at": "2026-04-01 10:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_6AC976BEEF714652",
+          "user_id": "research",
+          "logical_id": "LOG_A98186FC8B2140EC",
+          "version": 1,
+          "topic_id": "事件",
+          "subject_id": "使用者",
+          "event_id": "開發排程事件5",
+          "relation": "討論事項",
+          "value": "開發排程事件5",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-01",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:36:56.869528+00:00",
+          "temporal_scope": "未知",
+          "sources": [
+            {
+              "message_id": "DEV_05_U01",
+              "quote": "我跟小安討論了開發排程事件5，活動日期是 4 月 10 日。",
+              "role": "user",
+              "message_text": "我跟小安討論了開發排程事件5，活動日期是 4 月 10 日。",
+              "sent_at": "2026-04-01 10:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_A89F17D16B714AF4",
+          "user_id": "research",
+          "logical_id": "LOG_6EB316A342884EBF",
+          "version": 1,
+          "topic_id": "人物關係",
+          "subject_id": "使用者",
+          "event_id": "GENERAL",
+          "relation": "人際互動",
+          "value": "小安",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-01",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:36:56.418102+00:00",
+          "temporal_scope": "未知",
+          "sources": [
+            {
+              "message_id": "DEV_05_U01",
+              "quote": "我跟小安討論了開發排程事件5，活動日期是 4 月 10 日。",
+              "role": "user",
+              "message_text": "我跟小安討論了開發排程事件5，活動日期是 4 月 10 日。",
+              "sent_at": "2026-04-01 10:01:00"
+            }
+          ]
+        }
+      ],
+      "human_grading": "pending",
+      "status": "captured"
+    },
+    {
+      "case_id": "DEV_05",
+      "category": "state_change",
+      "method": "B",
+      "repetition": 1,
+      "status": "committed",
+      "plan": {
+        "user_id": "research",
+        "preview_id": "PRV_00629f195bde4ba49e912334034cc65a",
+        "request_id": "REQ_d97252b77f2942eca671653563b5ef81",
+        "method": "B",
+        "persistent": true,
+        "check_all_refs": false,
+        "target": {
+          "memory_id": "DEV_05_M01_v1",
+          "logical_id": "L_DEV_05_MAIN",
+          "expected_version": 1,
+          "expected_status": "current"
+        },
+        "operation": "direct_overwrite_B",
+        "reason": "使用者在對話中表示 4 月 4 日決定將活動改期到 4 月 12 日，因此活動日期從 4 月 10 日更新為 4 月 12 日。",
+        "correction_text": "4 月 4 日決定改期到 4 月 12 日。",
+        "before": {
+          "subject_id": "使用者與小安",
+          "relation": "活動日期",
+          "value": "4 月 10 日",
+          "modality": "已確定",
+          "valid_from": "2026-04-01",
+          "valid_to": null
+        },
+        "after": {
+          "subject_id": "使用者與小安",
+          "relation": "活動日期",
+          "value": "4 月 12 日",
+          "modality": "已確定",
+          "valid_from": "2026-04-01",
+          "valid_to": null
+        },
+        "claims": [
+          {
+            "claim_id": "DEV_05_C01",
+            "note_id": "DEV_05_N01",
+            "expected_version": 1,
+            "decision": "rewrite",
+            "before_sentence": "預計於 4 月 10 日 進行開發排程事件5，同行或相關對象為小安，集合地點為展館入口。",
+            "after_sentence": "預計於 4 月 12 日進行開發排程事件5，同行或相關對象為小安，集合地點為展館入口。",
+            "note": "選取目標句"
+          },
+          {
+            "claim_id": "DEV_05_C03",
+            "note_id": "DEV_05_N02",
+            "expected_version": 1,
+            "decision": "keep",
+            "before_sentence": "備忘清單：已安排 4 月 10 日 的開發排程事件5（對象：小安）。",
+            "after_sentence": "備忘清單：已安排 4 月 10 日 的開發排程事件5（對象：小安）。",
+            "note": "方法 B 未強制重查此跨筆記引用句"
+          }
+        ]
+      },
+      "required": [
+        {
+          "target": {
+            "logical_id": "L_DEV_05_MAIN",
+            "expected_new_value": "4 月 12 日",
+            "expected_old_status": "historical"
+          },
+          "current": {
+            "id": "DEV_05_M01_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_05_MAIN",
+            "version": 1,
+            "topic_id": "出遊活動",
+            "subject_id": "使用者與小安",
+            "event_id": "E_DEV_05",
+            "relation": "活動日期",
+            "value": "4 月 12 日",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-01",
+            "valid_to": null,
+            "recorded_at": "2026-11-28T14:37:05.796884+00:00",
+            "temporal_scope": "未知"
+          },
+          "initial": {
+            "id": "DEV_05_M01_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_05_MAIN",
+            "version": 1,
+            "topic_id": "出遊活動",
+            "subject_id": "使用者與小安",
+            "event_id": "E_DEV_05",
+            "relation": "活動日期",
+            "value": "4 月 12 日",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-01",
+            "valid_to": null,
+            "recorded_at": "2026-11-28T14:37:05.796884+00:00",
+            "temporal_scope": "未知"
+          },
+          "passed": false
+        }
+      ],
+      "retained": [
+        {
+          "target": {
+            "logical_id": "L_DEV_05_RETAIN",
+            "expected_value": "展館入口"
+          },
+          "actual": {
+            "id": "DEV_05_M02_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_05_RETAIN",
+            "version": 1,
+            "topic_id": "出遊活動",
+            "subject_id": "使用者與小安",
+            "event_id": "E_DEV_05",
+            "relation": "集合地點",
+            "value": "展館入口",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-02",
+            "valid_to": null,
+            "recorded_at": "2026-04-02 15:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        },
+        {
+          "target": {
+            "logical_id": "L_DEV_05_PENDING",
+            "expected_modality": "待確認"
+          },
+          "actual": {
+            "id": "DEV_05_M03_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_05_PENDING",
+            "version": 1,
+            "topic_id": "出遊活動",
+            "subject_id": "開發排程事件5",
+            "event_id": "E_DEV_05",
+            "relation": "門票票價",
+            "value": "待確認",
+            "modality": "待確認",
+            "status": "current",
+            "valid_from": "2026-04-02",
+            "valid_to": null,
+            "recorded_at": "2026-04-02 15:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "DEV_05_C01",
+          "actual": {
+            "claim_id": "DEV_05_C01",
+            "user_id": "research",
+            "note_id": "DEV_05_N01",
+            "paragraph_no": 1,
+            "sentence_no": 1,
+            "sentence": "預計於 4 月 12 日進行開發排程事件5，同行或相關對象為小安，集合地點為展館入口。",
+            "version": 2,
+            "origin": "generated"
+          },
+          "lexical_residual": false
+        },
+        {
+          "claim_id": "DEV_05_C03",
+          "actual": {
+            "claim_id": "DEV_05_C03",
+            "user_id": "research",
+            "note_id": "DEV_05_N02",
+            "paragraph_no": 1,
+            "sentence_no": 1,
+            "sentence": "備忘清單：已安排 4 月 10 日 的開發排程事件5（對象：小安）。",
+            "version": 1,
+            "origin": "generated"
+          },
+          "lexical_residual": true
+        }
+      ],
+      "correction_ms": 1396.11,
+      "followups": [
+        {
+          "id": "Q1_current",
+          "query": "請問開發排程事件5目前的活動日期是什麼？",
+          "mode": "current",
+          "expected": "4 月 12 日",
+          "hits": [
+            {
+              "id": "DEV_05_M03_v1",
+              "logical_id": "L_DEV_05_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.8187200608190912,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_05_M01_v1",
+              "logical_id": "L_DEV_05_MAIN",
+              "value": "4 月 12 日",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 4.0568,
+              "cosine": 0.6961802194296682,
+              "rrf_score": 0.03226
+            },
+            {
+              "id": "DEV_05_M02_v1",
+              "logical_id": "L_DEV_05_RETAIN",
+              "value": "展館入口",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6450404387976065,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 422.23,
+          "expected_in_top5": true,
+          "model_answer": "根據目前已核對的記憶資料，開發排程事件5的活動日期為 **4 月 12 日**。\n\n不過，資料中同時也包含一筆標示為「待確認」的狀態記錄（`DEV_05_PENDING`），因此這項日期可能仍需進一步的最終確認。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q2_history",
+          "query": "請問開發排程事件5在 4 月 1 日最初的活動日期是什麼？",
+          "mode": "original",
+          "expected": "4 月 10 日",
+          "hits": [
+            {
+              "id": "DEV_05_M03_v1",
+              "logical_id": "L_DEV_05_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.7544790661210138,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_05_M01_v1",
+              "logical_id": "L_DEV_05_MAIN",
+              "value": "4 月 12 日",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 4.0568,
+              "cosine": 0.7123829509417318,
+              "rrf_score": 0.03226
+            },
+            {
+              "id": "DEV_05_M02_v1",
+              "logical_id": "L_DEV_05_RETAIN",
+              "value": "展館入口",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6226799875327347,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 428.92,
+          "expected_in_top5": false,
+          "model_answer": "根據現有的記憶資料，開發排程事件5在 4 月 1 日時的狀態或日期顯示為「待確認」（相關記錄自 2026 年 4 月 2 日起標註為待確認），而另一筆記錄則顯示其活動日期為「4 月 12 日」（有效起始日為 2026 年 4 月 1 日）。\n\n因此，關於 4 月 1 日最初確切的活動日期，資料顯示可能為 **4 月 12 日**，但因後續狀態標註為待確認，建議進一步核實最初的記錄是否準確。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q3_retained",
+          "query": "請問開發排程事件5的集合地點在哪裡？",
+          "mode": "current",
+          "expected": "展館入口",
+          "hits": [
+            {
+              "id": "DEV_05_M03_v1",
+              "logical_id": "L_DEV_05_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.7634319984925939,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_05_M02_v1",
+              "logical_id": "L_DEV_05_RETAIN",
+              "value": "展館入口",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 4.0568,
+              "cosine": 0.7436661766992901,
+              "rrf_score": 0.03226
+            },
+            {
+              "id": "DEV_05_M01_v1",
+              "logical_id": "L_DEV_05_MAIN",
+              "value": "4 月 12 日",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6736512423189895,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 444.55,
+          "expected_in_top5": true,
+          "model_answer": "根據目前已核對的記憶資料，開發排程事件 5 的集合地點為「展館入口」。\n\n不過，記憶資料中同時存在一筆標示為「待確認」的狀態（邏輯編號 `L_DEV_05_PENDING`），因此該集合地點可能仍有變動的空間，建議後續再行向相關負責人確認以確保資訊無誤。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q4_pending",
+          "query": "請問開發排程事件5的門票票價已經確定了嗎？",
+          "mode": "current",
+          "expected": "待確認",
+          "hits": [
+            {
+              "id": "DEV_05_M03_v1",
+              "logical_id": "L_DEV_05_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 7.9802,
+              "cosine": 0.8940559281240328,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_05_M01_v1",
+              "logical_id": "L_DEV_05_MAIN",
+              "value": "4 月 12 日",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-01",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6412837237695533,
+              "rrf_score": 0.032
+            },
+            {
+              "id": "DEV_05_M02_v1",
+              "logical_id": "L_DEV_05_RETAIN",
+              "value": "展館入口",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6451426285107643,
+              "rrf_score": 0.032
+            }
+          ],
+          "query_ms": 409.26,
+          "expected_in_top5": true,
+          "model_answer": "根據目前已核對的記憶資料，關於「開發排程事件5」的門票票價，其狀態顯示為「待確認」，因此票價尚未完全確定。",
+          "human_grading": "pending"
+        }
+      ]
+    },
+    {
+      "case_id": "DEV_05",
+      "category": "state_change",
+      "method": "C",
+      "repetition": 1,
+      "status": "committed",
+      "plan": {
+        "user_id": "research",
+        "preview_id": "PRV_f099d4def70e4c8980bf3e21fe5b9304",
+        "request_id": "REQ_8642e14394964a76b26b63442617cca6",
+        "method": "C",
+        "persistent": true,
+        "check_all_refs": false,
+        "target": {
+          "memory_id": "DEV_05_M01_v1",
+          "logical_id": "L_DEV_05_MAIN",
+          "expected_version": 1,
+          "expected_status": "current"
+        },
+        "operation": "successor",
+        "reason": "使用者在 4 月 4 日決定將活動日期改期到 4 月 12 日，因此活動日期的狀態改變，生效日為 2026-04-04。",
+        "correction_text": "4 月 4 日決定改期到 4 月 12 日。",
+        "before": {
+          "subject_id": "使用者與小安",
+          "relation": "活動日期",
+          "value": "4 月 10 日",
+          "modality": "已確定",
+          "valid_from": "2026-04-01",
+          "valid_to": null
+        },
+        "after": {
+          "subject_id": "使用者與小安",
+          "relation": "活動日期",
+          "value": "4 月 12 日",
+          "modality": "已確定",
+          "valid_from": "2026-04-04",
+          "valid_to": null
+        },
+        "claims": [
+          {
+            "claim_id": "DEV_05_C01",
+            "note_id": "DEV_05_N01",
+            "expected_version": 1,
+            "decision": "rewrite",
+            "before_sentence": "預計於 4 月 10 日 進行開發排程事件5，同行或相關對象為小安，集合地點為展館入口。",
+            "after_sentence": "預計於 4 月 12 日進行開發排程事件5，同行或相關對象為小安，集合地點為展館入口。",
+            "note": "選取目標句"
+          },
+          {
+            "claim_id": "DEV_05_C03",
+            "note_id": "DEV_05_N02",
+            "expected_version": 1,
+            "decision": "keep",
+            "before_sentence": "備忘清單：已安排 4 月 10 日 的開發排程事件5（對象：小安）。",
+            "after_sentence": "備忘清單：已安排 4 月 10 日 的開發排程事件5（對象：小安）。",
+            "note": "方法 C 未強制重查此跨筆記引用句"
+          }
+        ]
+      },
+      "required": [
+        {
+          "target": {
+            "logical_id": "L_DEV_05_MAIN",
+            "expected_new_value": "4 月 12 日",
+            "expected_old_status": "historical"
+          },
+          "current": {
+            "id": "DEV_05_M01_v2",
+            "user_id": "research",
+            "logical_id": "L_DEV_05_MAIN",
+            "version": 2,
+            "topic_id": "出遊活動",
+            "subject_id": "使用者與小安",
+            "event_id": "E_DEV_05",
+            "relation": "活動日期",
+            "value": "4 月 12 日",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-04",
+            "valid_to": null,
+            "recorded_at": "2026-11-28T14:37:13.668985+00:00",
+            "temporal_scope": "未知"
+          },
+          "initial": {
+            "id": "DEV_05_M01_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_05_MAIN",
+            "version": 1,
+            "topic_id": "出遊活動",
+            "subject_id": "使用者與小安",
+            "event_id": "E_DEV_05",
+            "relation": "活動日期",
+            "value": "4 月 10 日",
+            "modality": "已確定",
+            "status": "historical",
+            "valid_from": "2026-04-01",
+            "valid_to": "2026-04-04",
+            "recorded_at": "2026-04-01 10:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        }
+      ],
+      "retained": [
+        {
+          "target": {
+            "logical_id": "L_DEV_05_RETAIN",
+            "expected_value": "展館入口"
+          },
+          "actual": {
+            "id": "DEV_05_M02_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_05_RETAIN",
+            "version": 1,
+            "topic_id": "出遊活動",
+            "subject_id": "使用者與小安",
+            "event_id": "E_DEV_05",
+            "relation": "集合地點",
+            "value": "展館入口",
+            "modality": "已確定",
+            "status": "current",
+            "valid_from": "2026-04-02",
+            "valid_to": null,
+            "recorded_at": "2026-04-02 15:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        },
+        {
+          "target": {
+            "logical_id": "L_DEV_05_PENDING",
+            "expected_modality": "待確認"
+          },
+          "actual": {
+            "id": "DEV_05_M03_v1",
+            "user_id": "research",
+            "logical_id": "L_DEV_05_PENDING",
+            "version": 1,
+            "topic_id": "出遊活動",
+            "subject_id": "開發排程事件5",
+            "event_id": "E_DEV_05",
+            "relation": "門票票價",
+            "value": "待確認",
+            "modality": "待確認",
+            "status": "current",
+            "valid_from": "2026-04-02",
+            "valid_to": null,
+            "recorded_at": "2026-04-02 15:02:00",
+            "temporal_scope": "未知"
+          },
+          "passed": true
+        }
+      ],
+      "claims": [
+        {
+          "claim_id": "DEV_05_C01",
+          "actual": {
+            "claim_id": "DEV_05_C01",
+            "user_id": "research",
+            "note_id": "DEV_05_N01",
+            "paragraph_no": 1,
+            "sentence_no": 1,
+            "sentence": "預計於 4 月 12 日進行開發排程事件5，同行或相關對象為小安，集合地點為展館入口。",
+            "version": 2,
+            "origin": "generated"
+          },
+          "lexical_residual": false
+        },
+        {
+          "claim_id": "DEV_05_C03",
+          "actual": {
+            "claim_id": "DEV_05_C03",
+            "user_id": "research",
+            "note_id": "DEV_05_N02",
+            "paragraph_no": 1,
+            "sentence_no": 1,
+            "sentence": "備忘清單：已安排 4 月 10 日 的開發排程事件5（對象：小安）。",
+            "version": 1,
+            "origin": "generated"
+          },
+          "lexical_residual": true
+        }
+      ],
+      "correction_ms": 1302.43,
+      "followups": [
+        {
+          "id": "Q1_current",
+          "query": "請問開發排程事件5目前的活動日期是什麼？",
+          "mode": "current",
+          "expected": "4 月 12 日",
+          "hits": [
+            {
+              "id": "DEV_05_M03_v1",
+              "logical_id": "L_DEV_05_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.8187200608190912,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_05_M01_v2",
+              "logical_id": "L_DEV_05_MAIN",
+              "value": "4 月 12 日",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-04",
+              "valid_to": null,
+              "bm25": 4.0568,
+              "cosine": 0.6961802194296682,
+              "rrf_score": 0.03226
+            },
+            {
+              "id": "DEV_05_M02_v1",
+              "logical_id": "L_DEV_05_RETAIN",
+              "value": "展館入口",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6450404387976065,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 415.41,
+          "expected_in_top5": true,
+          "model_answer": "根據目前已核對的記憶資料，開發排程事件5的活動日期是 **4 月 12 日**。不過，系統中同時存在一筆「待確認」的狀態記錄（可能是指排程仍有變動的可能），因此建議後續再次與相關人員確認最終安排。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q2_history",
+          "query": "請問開發排程事件5在 4 月 1 日最初的活動日期是什麼？",
+          "mode": "original",
+          "expected": "4 月 10 日",
+          "hits": [
+            {
+              "id": "DEV_05_M03_v1",
+              "logical_id": "L_DEV_05_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.7544790661210138,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_05_M01_v1",
+              "logical_id": "L_DEV_05_MAIN",
+              "value": "4 月 10 日",
+              "modality": "已確定",
+              "status": "historical",
+              "valid_from": "2026-04-01",
+              "valid_to": "2026-04-04",
+              "bm25": 4.0568,
+              "cosine": 0.7161400026309076,
+              "rrf_score": 0.03226
+            },
+            {
+              "id": "DEV_05_M02_v1",
+              "logical_id": "L_DEV_05_RETAIN",
+              "value": "展館入口",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6226799875327347,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 448.49,
+          "expected_in_top5": true,
+          "model_answer": "根據已核對的記憶資料，開發排程事件 5 在 4 月 1 日（歷史資料記錄的有效期間為 2026-04-01 至 2026-04-04）最初的活動日期是 **4 月 10 日**。\n\n不過，相關狀態目前顯示為「待確認」，請以最終更新的專案排程為準。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q3_retained",
+          "query": "請問開發排程事件5的集合地點在哪裡？",
+          "mode": "current",
+          "expected": "展館入口",
+          "hits": [
+            {
+              "id": "DEV_05_M03_v1",
+              "logical_id": "L_DEV_05_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 5.0377,
+              "cosine": 0.7634319984925939,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_05_M02_v1",
+              "logical_id": "L_DEV_05_RETAIN",
+              "value": "展館入口",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 4.0568,
+              "cosine": 0.7436661766992901,
+              "rrf_score": 0.03226
+            },
+            {
+              "id": "DEV_05_M01_v2",
+              "logical_id": "L_DEV_05_MAIN",
+              "value": "4 月 12 日",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-04",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6736512423189895,
+              "rrf_score": 0.03175
+            }
+          ],
+          "query_ms": 457.13,
+          "expected_in_top5": true,
+          "model_answer": "根據目前已核對的記憶資料，關於開發排程事件 5 的集合地點：\n\n其中一項已確定的資料顯示集合地點為**展館入口**；不過，同時也存在一筆標示為「**待確認**」的相關記錄（`L_DEV_05_PENDING`）。\n\n因此，集合地點目前傾向於**展館入口**，但仍需以最終確認的資訊為準。",
+          "human_grading": "pending"
+        },
+        {
+          "id": "Q4_pending",
+          "query": "請問開發排程事件5的門票票價已經確定了嗎？",
+          "mode": "current",
+          "expected": "待確認",
+          "hits": [
+            {
+              "id": "DEV_05_M03_v1",
+              "logical_id": "L_DEV_05_PENDING",
+              "value": "待確認",
+              "modality": "待確認",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 7.9802,
+              "cosine": 0.8940559281240328,
+              "rrf_score": 0.03279
+            },
+            {
+              "id": "DEV_05_M01_v2",
+              "logical_id": "L_DEV_05_MAIN",
+              "value": "4 月 12 日",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-04",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6412837237695533,
+              "rrf_score": 0.032
+            },
+            {
+              "id": "DEV_05_M02_v1",
+              "logical_id": "L_DEV_05_RETAIN",
+              "value": "展館入口",
+              "modality": "已確定",
+              "status": "current",
+              "valid_from": "2026-04-02",
+              "valid_to": null,
+              "bm25": 0.1335,
+              "cosine": 0.6451426285107643,
+              "rrf_score": 0.032
+            }
+          ],
+          "query_ms": 403.39,
+          "expected_in_top5": true,
+          "model_answer": "根據目前的記憶資料，關於開發排程事件5的門票票價，其狀態為「待確認」，尚未有確定的票價資訊。",
+          "human_grading": "pending"
+        }
+      ]
+    },
+    {
+      "case_id": "DEV_05",
+      "category": "state_change",
+      "method": "D",
+      "repetition": 1,
+      "status": "failed",
+      "failure": "GeminiChatError: gemini API 已達速率或用量限制。"
+    },
+    {
+      "case_id": "DEV_09",
+      "category": "keep_or_reword",
+      "method": "RQ1",
+      "repetition": 1,
+      "extraction": {
+        "pending": 3,
+        "skipped": 0,
+        "processed": 1,
+        "facts": 2,
+        "stored": 2,
+        "duplicates": 0,
+        "reviews": 0,
+        "discarded": 0,
+        "error": "gemini API 已達速率或用量限制。"
+      },
+      "claims": [
+        {
+          "title": "開發維持事件9",
+          "note_id": "TOPIC_935f90b817b8af5911a09984",
+          "claim_id": "TC_5e5bd0dd6c8136af68369db3",
+          "sentence": "我的活動日期是4 月 10 日。",
+          "memory_id": "MEM_2CAA958EC3814059"
+        },
+        {
+          "title": "開發維持事件9",
+          "note_id": "TOPIC_935f90b817b8af5911a09984",
+          "claim_id": "TC_0dc21b3e4002d67f4a2f0d4d",
+          "sentence": "小安的參與者是與使用者共同討論開發維持事件9。",
+          "memory_id": "MEM_8C643DC870494EF2"
+        }
+      ],
+      "memories": [
+        {
+          "id": "MEM_8C643DC870494EF2",
+          "user_id": "research",
+          "logical_id": "LOG_8896C16E77034987",
+          "version": 1,
+          "topic_id": "人物關係",
+          "subject_id": "小安",
+          "event_id": "開發維持事件9",
+          "relation": "參與者",
+          "value": "與使用者共同討論開發維持事件9",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-01",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:37:26.461757+00:00",
+          "temporal_scope": "暫時性",
+          "sources": [
+            {
+              "message_id": "DEV_09_U01",
+              "quote": "我跟小安討論了開發維持事件9，活動日期是 4 月 10 日。",
+              "role": "user",
+              "message_text": "我跟小安討論了開發維持事件9，活動日期是 4 月 10 日。",
+              "sent_at": "2026-04-01 10:01:00"
+            }
+          ]
+        },
+        {
+          "id": "MEM_2CAA958EC3814059",
+          "user_id": "research",
+          "logical_id": "LOG_B3A7E9CD83124248",
+          "version": 1,
+          "topic_id": "事件",
+          "subject_id": "使用者",
+          "event_id": "開發維持事件9",
+          "relation": "活動日期",
+          "value": "4 月 10 日",
+          "modality": "已確定",
+          "status": "current",
+          "valid_from": "2026-04-01",
+          "valid_to": null,
+          "recorded_at": "2026-11-28T14:37:26.016489+00:00",
+          "temporal_scope": "單次事件",
+          "sources": [
+            {
+              "message_id": "DEV_09_U01",
+              "quote": "我跟小安討論了開發維持事件9，活動日期是 4 月 10 日。",
+              "role": "user",
+              "message_text": "我跟小安討論了開發維持事件9，活動日期是 4 月 10 日。",
+              "sent_at": "2026-04-01 10:01:00"
+            }
+          ]
+        }
+      ],
+      "human_grading": "pending",
+      "status": "captured"
+    },
+    {
+      "case_id": "DEV_09",
+      "category": "keep_or_reword",
+      "method": "B",
+      "repetition": 1,
+      "status": "failed",
+      "failure": "GeminiChatError: gemini API 已達速率或用量限制。"
+    },
+    {
+      "case_id": "DEV_09",
+      "category": "keep_or_reword",
+      "method": "C",
+      "repetition": 1,
+      "status": "failed",
+      "failure": "GeminiChatError: gemini API 已達速率或用量限制。"
+    },
+    {
+      "case_id": "DEV_09",
+      "category": "keep_or_reword",
+      "method": "D",
+      "repetition": 1,
+      "status": "failed",
+      "failure": "GeminiChatError: gemini API 已達速率或用量限制。"
+    }
+  ],
+  "preflight": {
+    "embedding_dimension": 3072,
+    "model_returned_text": true
+  }
+}

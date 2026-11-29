@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from threading import Lock
 from typing import Callable
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from .database import (
     db_load_chat_messages, db_find_existing_chat_messages,
@@ -13,10 +14,19 @@ from .database import (
 
 SESSION_ID = "main"
 MOCK_REPLY = "收到，我把這則訊息留在聊天紀錄裡了。"
+TURN_LOCKS = tuple(Lock() for _ in range(32))
 
 
-def load_messages(db_path: str, user_id: str) -> list[dict]:
-    return db_load_chat_messages(db_path, user_id, f"{user_id}:{SESSION_ID}")
+def conversation_id(user_id: str, session: str | None = None) -> str:
+    if session in (None, SESSION_ID):
+        return f"{user_id}:{SESSION_ID}"
+    if not isinstance(session, str):
+        raise ValueError("會話識別碼格式有誤。")
+    return f"{user_id}:{UUID(session).hex}"
+
+
+def load_messages(db_path: str, user_id: str, session: str | None = None, *, timeline=False) -> list[dict]:
+    return db_load_chat_messages(db_path, user_id, None if timeline else conversation_id(user_id, session))
 
 
 def _check_duplicate(rows: list[dict], text: str) -> list[dict]:
@@ -32,6 +42,7 @@ def save_chat_turn(
     request_id: str,
     reply_generator: Callable[[list[dict], str], str] | None = None,
     user_id: str = "",
+    session: str | None = None,
 ) -> list[dict]:
     if not isinstance(text, str) or not text.strip():
         raise ValueError("請輸入訊息。")
@@ -47,26 +58,33 @@ def save_chat_turn(
         raise ValueError("缺少登入使用者識別。")
 
     text = text.strip()
-    user_message_id, assistant_id = f"U-{turn_id}", f"A-{turn_id}"
-    conversation_id = f"{user_id}:{SESSION_ID}"
+    conv_id = conversation_id(user_id, session)
+    if session not in (None, SESSION_ID):
+        turn_id = uuid5(NAMESPACE_URL, f"{conv_id}:{turn_id}").hex
+    # 同一會話的重送等待正在執行的請求，避免重複呼叫模型。
+    with TURN_LOCKS[hash((db_path, conv_id)) % len(TURN_LOCKS)]:
+        return _save_turn(db_path, user_id, conv_id, turn_id, text, reply_generator)
 
+
+def _save_turn(db_path, user_id, conv_id, turn_id, text, reply_generator):
+    user_message_id, assistant_id = f"U-{turn_id}", f"A-{turn_id}"
     existing = db_find_existing_chat_messages(
-        db_path, user_id, conversation_id, user_message_id, assistant_id
+        db_path, user_id, conv_id, user_message_id, assistant_id
     )
     if existing:
         return _check_duplicate(existing, text)
 
-    history = db_recent_chat_messages(db_path, user_id, conversation_id, 12)
+    history = db_recent_chat_messages(db_path, user_id, conv_id, 12)
     reply = reply_generator(history, text) if reply_generator else MOCK_REPLY
     if not isinstance(reply, str) or not reply.strip():
         raise ValueError("Mori 沒有產生有效回覆。")
 
     sent_at = datetime.now(timezone.utc).isoformat()
     messages = [
-        dict(id=user_message_id, user_id=user_id, session_id=conversation_id,
+        dict(id=user_message_id, user_id=user_id, session_id=conv_id,
              role="user", text=text, sent_at=sent_at),
-        dict(id=assistant_id, user_id=user_id, session_id=conversation_id,
+        dict(id=assistant_id, user_id=user_id, session_id=conv_id,
              role="assistant", text=reply.strip(), sent_at=sent_at),
     ]
     # 最終重複檢查與兩筆訊息寫入在 database.py 的單一交易內完成。
-    return db_save_chat_turn(db_path, user_id, conversation_id, sent_at, messages)
+    return db_save_chat_turn(db_path, user_id, conv_id, sent_at, messages)
