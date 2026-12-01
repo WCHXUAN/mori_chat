@@ -8,7 +8,7 @@ import urllib.request
 from typing import Any
 
 from .agent_tools import AGENT_TOOL_DEFINITIONS, execute_agent_tool
-from .retrieval import hybrid_search
+from .memory.retrieval import hybrid_search
 from .temporal import reference_time
 from .models import (
     OllamaAdapter, GeminiAdapter, OpenAIAdapter, GroqAdapter,

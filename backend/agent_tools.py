@@ -12,8 +12,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Any
 
 from .database import db_record_tool_source
-from .memory_pipeline import _lock_for, merge_candidate, normalize_subject
-from .retrieval import hybrid_search
+from .memory.pipeline import _lock_for, merge_candidate, normalize_subject
+from .memory.retrieval import hybrid_search
 from .temporal import local_instant
 
 # 工具定義每次請求都會送給模型，描述越短越省 token；順序與內容也請保持穩定，

@@ -10,6 +10,8 @@ from datetime import datetime, timezone, date
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from statistics import mean
+import os
+import urllib.request
 
 from run_research_protocol import ROOT, MODEL, EMBEDDING, TEMPERATURE, DELAY, budget, digest, read_json, CATEGORIES
 HOME = ROOT/"datasets"/"protocol"
@@ -136,9 +138,22 @@ def make_spec(cases, scheme, args):
     for package in ("openai","groq","pydantic","jieba"):
         try: dependencies[package]=version(package)
         except PackageNotFoundError: dependencies[package]=None
+    host=os.environ.get("OLLAMA_HOST","http://127.0.0.1:11434").rstrip("/")
+    try:
+        with urllib.request.urlopen(f"{host}/api/tags",timeout=5) as response:
+            installed=json.loads(response.read().decode("utf-8")).get("models",[])
+    except Exception as exc:
+        raise ValueError(f"無法連線 Ollama，無法鎖定 embedding 模型：{type(exc).__name__}") from exc
+    model_info=next((item for item in installed if item.get("name")==EMBEDDING or
+                     item.get("name","").startswith(EMBEDDING+":")),None)
+    if model_info is None:
+        raise ValueError(f"Ollama 尚未安裝 {EMBEDDING}；請先執行 ollama pull {EMBEDDING}")
     return {"scheme":scheme,"dataset_hash":digest(cases),"case_ids":[case["case_id"] for case in cases],
-            "files":artifacts(),"dependencies":dependencies,"model":MODEL,"embedding":EMBEDDING,
-            "dimension":3072,"temperature":TEMPERATURE,"repeats":1 if scheme=="exploratory" else 2,
+            "files":artifacts(),"dependencies":dependencies,"model":MODEL,
+            "chat_provider":"groq_openai_compatible","embedding":EMBEDDING,
+            "embedding_provider":"ollama","embedding_model_digest":model_info.get("digest") or "unknown",
+            "embedding_host":host,"dimension":"runtime_validated",
+            "temperature":TEMPERATURE,"repeats":1 if scheme=="exploratory" else 2,
             "delay_hash":digest(DELAY),"top_k":5,"rrf_k":60,"pause":args.pause,
             "llm_limit":args.llm_limit,"embedding_limit":args.embedding_limit}
 
@@ -146,7 +161,7 @@ def require_approved(cases, args):
     lock=read_json(args.approved_lock)
     review=read_review(args.review,cases)
     if lock.get("state")!="approved" or not lock.get("api_authorization_ref") or not lock.get("billing_project_label"):
-        raise ValueError("缺少簽核與指定 Gemini 專案")
+        raise ValueError("缺少簽核與指定 Groq 專案／帳務標籤")
     if lock.get("review_sha256")!=review or lock.get("spec")!=make_spec(cases,args.scheme,args):
         raise ValueError("正式資料、程式設定、審查表或額度與鎖定版本不符")
     if not args.api_authorization or args.api_authorization!=lock["api_authorization_ref"]:
@@ -156,38 +171,31 @@ def require_approved(cases, args):
     return lock
 
 def estimate(cases, scheme, args):
-    pilot=read_json(ROOT/"research_results/protocol_pilot_20261128.json")
-    by={}
-    for item in pilot["llm_calls"]:
-        if item.get("usage"):
-            by.setdefault(item["stage"],[]).append(item)
+    """Groq 生成呼叫數與 Ollama 逐筆 embedding 上限；不沿用舊 Gemini 成本資料。"""
     n=len(cases)
     if scheme=="exploratory":
-        each={"correction_plan":n,"direct_dependency_check":n,"followup":n*2}
-        vectors_max=5*n
-        vector_texts=sum(len(c["memories"])+len(c["gold_post_snapshot"]["memories"])+3 for c in cases)
+        calls=4*n
+        vectors_max=(sum(len(c.get("gold_post_snapshot", {}).get("memories", [])) for c in cases)
+                     + sum(len(c.get("exploration_questions", [])) for c in cases) + n)
     else:
-        each={"rq1_extraction":6*n,"rq1_notes":6*n,"correction_plan":6*n,"direct_dependency_check":2*n,"followup":24*n}
-        vectors_max=11*n
-        vector_texts=13*n
-    # Allow a wider initial-user corpus and longer task instructions via per-stage headroom.
-    tokens_in=round(sum(v*mean(t["usage"].get("prompt_tokens") or 0 for t in by[k]) for k,v in each.items()))
-    tokens_out=round(sum(v*mean(t["usage"].get("completion_tokens") or 0 for t in by[k]) for k,v in each.items()))
-    sec=sum(v*mean(t["seconds"] for t in by[k]) for k,v in each.items())
-    calls=sum(each.values())
-    tok_embed=vector_texts*96
-    price=lambda inp,out,emb: round((.30*inp+2.50*out+.15*emb)/1_000_000,2)
-    # Headroom for newly visible follow-up sources and longer formal histories.
-    planning_input = round(tokens_in * 1.8)
-    result={"generation_calls":calls,"embedding_http_cap":vectors_max,"embedded_text_cap":vector_texts,
-            "input_tokens_pilot_scaled":tokens_in,"output_tokens_pilot_scaled":tokens_out,
-            "input_planning":planning_input,"output_planning":round(tokens_out*1.5),"embedding_tokens_assumed":tok_embed,
-            "base_usd":price(tokens_in,tokens_out,tok_embed),"planning_usd":price(planning_input,tokens_out*1.5,tok_embed),
-            "serial_minutes_base":round((sec+args.pause*(calls-1)+.4*vectors_max)/60),
-            "serial_minutes_headroom":round((sec*1.5+args.pause*(calls-1)+2*vectors_max)/60)}
-    if args.rpm and args.tpm and args.rpd:
-        result["quota_lower_bound_minutes"]=math.ceil(max(calls/args.rpm,result["input_planning"]/args.tpm))
-        result["quota_reset_windows_min"]=math.ceil(calls/args.rpd)
+        repeats=2
+        calls=22*n*repeats
+        vectors_max=budget(cases,repeats)["base_embedding_http_max"]
+    result={
+        "generation_calls":calls,
+        "embedding_http_cap":vectors_max,
+        "embedded_text_cap":vectors_max,
+        "chat_provider":"Groq OpenAI-compatible API",
+        "embedding_provider":"local Ollama",
+        "base_usd":None,
+        "planning_usd":None,
+        "serial_minutes_base":None,
+        "note":"不使用舊 Gemini pilot 的 token／價格資料。先跑 Groq pilot，取得實際 usage 後再估算成本與時間；Ollama embedding 上限按逐筆 HTTP 請求估算。",
+    }
+    if args.rpm:
+        result["groq_rpm_lower_bound_minutes"]=math.ceil(calls/args.rpm)
+    if args.rpd:
+        result["groq_rpd_reset_windows_min"]=math.ceil(calls/args.rpd)
     return result
 
 def main():

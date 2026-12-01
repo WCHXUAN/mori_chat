@@ -28,7 +28,7 @@ from .database import (
     db_list_diary_entries, db_save_diary, db_user_message_times,
     db_user_messages_by_date_prefix, db_list_memories, db_note_history,
 )
-from .memory_pipeline import PipelineUnavailable, mock_extractor, needs_record, run_extraction_batch, should_extract
+from .memory.pipeline import PipelineUnavailable, mock_extractor, needs_record, run_extraction_batch, should_extract
 from .temporal import TAIPEI as TZ, local_instant
 PROMPT_VERSION = "diary-v1"
 MAX_CHAT_LINES = 60

@@ -1,7 +1,7 @@
 """Proposal-aligned research runner. This entry point never uses a saved correction plan."""
 import argparse
 from functools import wraps
-from contextlib import closing, contextmanager
+from contextlib import closing, contextmanager, ExitStack
 from unittest.mock import patch
 import hashlib
 import json
@@ -23,8 +23,11 @@ USER = "study"
 PILOT_IDS = ("DEV_01", "DEV_05", "DEV_09")
 METHODS = ("B", "C", "D")
 CATEGORIES = ("misunderstanding", "state_change", "keep_or_reword")
-MODEL = "gemini-3.5-flash-lite"
-EMBEDDING = "gemini-embedding-001"
+# Groq OpenAI-compatible chat model. Override with GROQ_MODEL when needed.
+MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
+# Local Ollama embedding model (must already be pulled locally).
+EMBEDDING = os.environ.get("OLLAMA_EMBEDDING_MODEL", "bge-m3")
+EMBEDDING_PROVIDER = "ollama"
 TEMPERATURE = 0.25
 PROTOCOL_REVISION = "v2-common-evidence-note-scope"
 
@@ -222,10 +225,11 @@ def sequence(case, repetition):
 def budget(cases, repeats, pilot_sensitivity=False):
     n = len(cases) * repeats
     sensitivity = len(cases) * 6 if pilot_sensitivity else 0
+    embedding_upper = sum(len(c.get("memories", [])) for c in cases) + 4 * len(cases) + 3 * n
     return {"rq1": 6*n, "plans": 3*n, "D_check": n, "followups": 12*n,
             "C_equal_budget_optional": sensitivity, "base_llm": 22*n + sensitivity,
-            "clarifications_llm_max": 3*n, "base_embedding_http_max": 5*len(cases) + 3*n,
-            "notes": "每案例一個基線批次、四種查詢向量；每次修正最多一個新版向量。相同文字使用同一份本批向量。"}
+            "clarifications_llm_max": 3*n, "base_embedding_http_max": embedding_upper,
+            "notes": "Ollama 逐筆產生向量；上限按每案例既有記憶數、四道追問，以及每次修正最多一個新版向量估算。相同文字由本批 SQLite 快取去重。"}
 
 def new_db(path):
     from backend.database import db_insert_user, init_db
@@ -247,8 +251,15 @@ def add_delay(db_path, correction_at):
 class Model:
     def __init__(self, limit, pause):
         from openai import OpenAI
-        self.client = OpenAI(base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-                             api_key=os.environ["GEMINI_API_KEY"], timeout=40, max_retries=0)
+        api_key = os.environ.get("GROQ_API_KEY", "").strip()
+        if not api_key:
+            raise RuntimeError("請先設定 GROQ_API_KEY。")
+        self.client = OpenAI(
+            base_url=os.environ.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+            api_key=api_key,
+            timeout=60,
+            max_retries=0,
+        )
         self.limit = limit
         self.pause = pause
         self.calls = []
@@ -287,36 +298,57 @@ class Model:
             start = monotonic()
             try:
                 response = self.client.chat.completions.create(
-                    model=MODEL, temperature=TEMPERATURE, max_tokens=cap,
+                    model=MODEL, temperature=TEMPERATURE, max_completion_tokens=cap,
                     messages=[{"role": "system", "content": system}, {"role": "user", "content": text}])
                 item.update(model=response.model, usage=response.usage.model_dump() if response.usage else None,
                             finish=response.choices[0].finish_reason,
                             fingerprint=getattr(response, "system_fingerprint", None),
                             raw=response.choices[0].message.content or "")
-                first = next((c for c in self.calls if c.get("state") == "success"), item)
-                if (item["model"], item["fingerprint"]) != (first["model"], first.get("fingerprint")):
-                    self.stop = True
-                    item["state"] = "terminal"
-                    raise RuntimeError("供應商回傳的模型版本或指紋改變")
+                # Groq model aliases may be served by different backend revisions.
+                # Record provider identity drift for audit, but do not fail the request:
+                # the experiment's requested model is already fixed by MODEL/config hash.
+                first = next(
+                    (c for c in self.calls if c is not item and c.get("state") == "success"),
+                    None,
+                )
+                if first and (
+                    item.get("model") != first.get("model")
+                    or item.get("fingerprint") != first.get("fingerprint")
+                ):
+                    item["provider_identity_changed"] = True
+                    item["provider_identity_baseline"] = {
+                        "model": first.get("model"),
+                        "fingerprint": first.get("fingerprint"),
+                    }
                 item["state"] = "success"
                 return item["raw"]
             except Exception as exc:
                 status = getattr(exc, "status_code", None)
-                item.update(http_status=status, error=type(exc).__name__)
+                # Keep the underlying SDK/network error for diagnosis.
+                error_message = str(exc).strip().replace("\\n", " ")[:800]
+                item.update(
+                    http_status=status,
+                    error=type(exc).__name__,
+                    error_message=error_message,
+                )
                 self.stop |= status in {401, 403, 429}
                 if item["state"] == "pending":
                     item["state"] = ("deferred" if status in {401,403,429} else "ambiguous" if status is None
                                      else "retryable" if status in {408,500,502,503,504} else "terminal")
                 if self.stop or item["state"] != "retryable" or attempt == 2:
-                    raise RuntimeError(f"{stage} 請求失敗（HTTP {status}；{type(exc).__name__}）") from None
+                    detail = str(exc).strip().replace("\\n", " ")[:500]
+                    suffix = f"；{detail}" if detail else ""
+                    raise RuntimeError(
+                        f"{stage} 請求失敗（HTTP {status}；{type(exc).__name__}{suffix}）"
+                    ) from exc
             finally:
                 item["seconds"] = round(monotonic() - start, 3)
                 self.save()
 
 def organize(db_path, case, call, save_stage):
-    from backend.extraction import EXTRACTION_PROMPT
+    from backend.memory.extraction import EXTRACTION_PROMPT
     from backend.database import db_import_case_rows
-    from backend.memory_pipeline import locate_fact_source
+    from backend.memory.pipeline import locate_fact_source
     prior_facts, prior_notes = [], []
     episodes = sorted(case["conversations"], key=lambda row: row["started_at"])
     for index, episode in enumerate(episodes, 1):
@@ -384,14 +416,14 @@ def scope_followup(payload, case, snapshot, *, historical=False):
 
 
 def followup(db_path, question, query_date, call, case, snapshot):
-    from backend.retrieval import hybrid_search
+    from backend.memory.retrieval import hybrid_search
     from backend.database import get_connection
-    from backend.llm_client import get_embedding, embedding_model_name
+    from backend.memory.embedding import get_embedding, embedding_model_name
     vec = get_embedding(question["question"])
     mode = question["mode"]
     if mode == "original" and (question.get("query_date") or question["q_id"] == "Q2_history"):
         mode = "at_date"
-    with patch("backend.retrieval.safe_embedding", return_value=(vec, embedding_model_name())):
+    with patch("backend.memory.retrieval.safe_embedding", return_value=(vec, embedding_model_name())):
         hits = hybrid_search(str(db_path), question["question"], mode=mode, query_date=query_date,
                              user_id=USER, top_k=5, allow_mock=False)
     with get_connection(str(db_path)) as con:
@@ -424,7 +456,7 @@ def followup(db_path, question, query_date, call, case, snapshot):
 
 def run_trial(case, method, shared, folder, call, row, checkpoint=lambda: None, trial_path=None):
     from backend.database import db_get_correction_context, db_commit_correction, export_snapshot
-    from backend.llm_client import get_embedding, embedding_model_name, tokenize_chinese, tokenization_version
+    from backend.memory.embedding import get_embedding, embedding_model_name, tokenize_chinese, tokenization_version
     from backend.database import build_search_text, compute_text_hash
     evidence = shared_evidence(case)
     common_evidence = model_evidence(evidence)
@@ -500,8 +532,8 @@ def run_trial(case, method, shared, folder, call, row, checkpoint=lambda: None, 
 
 def rank_exploration(case, folder, row, checkpoint):
     from backend.services import import_case_to_db
-    from backend.llm_client import get_embedding, embedding_model_name
-    from backend.retrieval import hybrid_search
+    from backend.memory.embedding import get_embedding, embedding_model_name
+    from backend.memory.retrieval import hybrid_search
     gold = case["gold_post_snapshot"]
     comparison = {**case, "memories":gold["memories"], "memory_sources":gold["memory_sources"],
                   "messages":case["messages"]+gold["added_messages"]}
@@ -520,7 +552,7 @@ def rank_exploration(case, folder, row, checkpoint):
         required=set(q["required_version_ids"])
         for rank in ("bm25","vector","rrf"):
             started=monotonic()
-            with patch("backend.retrieval.safe_embedding", return_value=(vector,embedding_model_name())):
+            with patch("backend.memory.retrieval.safe_embedding", return_value=(vector,embedding_model_name())):
                 hits=hybrid_search(str(path),q["question"],mode=q["mode"],query_date=q["query_date"],
                                    user_id=USER,top_k=10,allow_mock=False,ranking=rank)
             order=[h["id"] for h in hits]
@@ -537,47 +569,73 @@ def rank_exploration(case, folder, row, checkpoint):
         checkpoint()
     row["status"]="captured_ungraded"
 
-def embedding_meter(function, result, model, limit, cache_path):
+def embedding_meter(function, result, model, limit, cache_path, model_name, model_digest):
+    """計量並快取單筆 Ollama embedding；每個未命中的文字對應一次本機 HTTP 請求。"""
     @wraps(function)
-    def measured(texts, *, batch):
-        keys = [digest([EMBEDDING, "gemini_text_embedding_v1", text]) for text in texts]
+    def measured(text):
+        key = digest([EMBEDDING_PROVIDER, model_name, model_digest, text])
         with closing(sqlite3.connect(cache_path)) as cache:
             cache.execute("CREATE TABLE IF NOT EXISTS vectors (key TEXT PRIMARY KEY, value TEXT)")
-            known = {}
-            missing = {}
-            for key, text in zip(keys, texts):
-                hit = cache.execute("SELECT value FROM vectors WHERE key=?", (key,)).fetchone()
-                if hit:
-                    known[key] = json.loads(hit[0])
-                else:
-                    missing[key] = text
-            if missing:
-                if len(result["embedding_calls"]) >= limit:
-                    model.stop = True
-                    raise RuntimeError("本批向量請求已達上限")
-                start = monotonic()
-                item = {"stage": result.get("active_stage"), "texts": len(missing), "batch": batch}
-                result["embedding_calls"].append(item)
+            hit = cache.execute("SELECT value FROM vectors WHERE key=?", (key,)).fetchone()
+            if hit:
+                return json.loads(hit[0])
+
+            if len(result["embedding_calls"]) >= limit:
+                model.stop = True
+                raise RuntimeError("本批 Ollama embedding 請求已達上限")
+
+            start = monotonic()
+            item = {
+                "stage": result.get("active_stage"),
+                "texts": 1,
+                "provider": EMBEDDING_PROVIDER,
+                "model": model_name,
+                "state": "pending",
+            }
+            result["embedding_calls"].append(item)
+            model.save()
+            try:
+                vector = function(text)
+                if not isinstance(vector, list) or not vector:
+                    raise ValueError("Ollama 回傳空向量")
+                if any(not isinstance(value, (int, float)) for value in vector):
+                    raise ValueError("Ollama 回傳向量含非數值")
+                dimension = len(vector)
+                expected = result.get("embedding_dimension")
+                if expected is not None and expected != dimension:
+                    raise ValueError(
+                        f"Ollama embedding 維度改變：預期 {expected}，實際 {dimension}"
+                    )
+                result["embedding_dimension"] = dimension
+                cache.execute("INSERT OR REPLACE INTO vectors VALUES (?,?)",
+                              (key, json.dumps(vector)))
+                cache.commit()
+                item.update(state="success", dimension=dimension)
+                return vector
+            except Exception as exc:
+                item.update(state="failed", error=type(exc).__name__, message=str(exc))
+                raise
+            finally:
+                item["seconds"] = round(monotonic() - start, 3)
                 model.save()
-                try:
-                    vectors = function(list(missing.values()), batch=batch)
-                    if len(vectors) != len(missing) or any(len(v) != 3072 for v in vectors):
-                        raise ValueError("向量筆數或維度與鎖定設定不符")
-                    for key, vec in zip(missing, vectors):
-                        cache.execute("INSERT INTO vectors VALUES (?,?)", (key, json.dumps(vec)))
-                        known[key] = vec
-                    cache.commit()
-                    item["dimension"] = 3072
-                except Exception as exc:
-                    status = getattr(exc.__cause__, "code", None)
-                    item.update(error=type(exc).__name__, http_status=status)
-                    model.stop |= status in {401,403,429}
-                    raise
-                finally:
-                    item["seconds"] = round(monotonic() - start, 3)
-                    model.save()
-            return [known[key] for key in keys]
     return measured
+
+@contextmanager
+def patch_embedding_entrypoints(embedding_module, measured):
+    """Patch both the embedding module and already-imported `get_embedding` aliases."""
+    original = embedding_module.get_embedding
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(embedding_module, "get_embedding", measured))
+        for module in list(sys.modules.values()):
+            if module is None or module is embedding_module:
+                continue
+            try:
+                candidate = getattr(module, "get_embedding", None)
+            except Exception:
+                continue
+            if candidate is original:
+                stack.enter_context(patch.object(module, "get_embedding", measured))
+        yield
 
 
 @contextmanager
@@ -617,18 +675,46 @@ def run_study(cases, args, repeats, *, exploration=False):
 
 def _run_study(cases, args, repeats, *, exploration):
     from backend.services import import_case_to_db
-    from backend import llm_client
+    from backend.memory import embedding
     from backend.database import export_snapshot, compute_text_hash
-    os.environ.update(EMBEDDING_PROVIDER="gemini", GEMINI_EMBEDDING_MODEL=EMBEDDING)
+
+    # 固定使用本機 Ollama；不會呼叫 Gemini/OpenAI Embedding。
+    os.environ["EMBEDDING_PROVIDER"] = EMBEDDING_PROVIDER
+    os.environ["OLLAMA_EMBEDDING_MODEL"] = EMBEDDING
+    os.environ.setdefault("OLLAMA_HOST", "http://127.0.0.1:11434")
+    embedding_name = embedding.embedding_model_name()
+    # 先透過 /api/tags 確認本機 Ollama 與指定模型可用，不消耗 embedding 請求額度。
+    import urllib.request
+    ollama_host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+    try:
+        with urllib.request.urlopen(f"{ollama_host}/api/tags", timeout=5) as response:
+            installed = json.loads(response.read().decode("utf-8")).get("models", [])
+    except Exception as exc:
+        raise RuntimeError(f"無法連線本機 Ollama：{type(exc).__name__}") from exc
+    model_info = next((item for item in installed
+                       if item.get("name") == EMBEDDING
+                       or item.get("name", "").startswith(EMBEDDING + ":")), None)
+    if model_info is None:
+        raise RuntimeError(f"Ollama 尚未安裝 embedding 模型 {EMBEDDING!r}；請先執行 ollama pull {EMBEDDING}")
+    embedding_digest = model_info.get("digest") or "unknown"
     model = Model(args.llm_limit, args.pause)
     config = {"run_type": "exploratory_model_study" if exploration else "development_pilot" if repeats == 1 else "formal_model_study",
               "protocol_revision": PROTOCOL_REVISION,
-              "model": MODEL, "embedding": EMBEDDING, "temperature": TEMPERATURE, "repeats": repeats,
+              "model": MODEL, "chat_provider": "groq_openai_compatible",
+              "embedding": embedding_name, "embedding_provider": EMBEDDING_PROVIDER,
+              "embedding_model_digest": embedding_digest,
+              "embedding_host": os.environ.get("OLLAMA_HOST"),
+              "groq_base_url": os.environ.get("GROQ_BASE_URL", "https://api.groq.com/openai/v1"),
+              "temperature": TEMPERATURE, "repeats": repeats,
               "dataset_hash": digest(cases), "scheme": getattr(args, "scheme", None), "prompt_hash": digest([COMMON, CAUSE_RULE, CHECK_REFS, FOLLOWUP_SYSTEM, DELAY]),
               "runner_hash": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     plan = budget(cases, repeats)
     if exploration:
-        plan = {"base_llm":4*len(cases),"base_embedding_http_max":5*len(cases),"tracks":["gold_ranking","D"]}
+        plan = {"base_llm":4*len(cases),
+                "base_embedding_http_max": sum(len(c.get("gold_post_snapshot", {}).get("memories", []))
+                                                for c in cases) + sum(len(c.get("exploration_questions", []))
+                                                                      for c in cases) + len(cases),
+                "tracks":["gold_ranking","D"]}
     track = lambda case, repeat: ("D", "gold_ranking") if exploration else ("RQ1", *sequence(case, repeat))
     result = {**config, "delay": DELAY, "planned": plan, "rows": [], "llm_calls": model.calls,
               "embedding_calls": [], "scoring": "ungraded", "manifest": [
@@ -654,9 +740,16 @@ def _run_study(cases, args, repeats, *, exploration):
     model.save = save
     existing = {(r["case_id"], r["repeat"], r["method"]): r for r in result["rows"]}
     save()
-    meter = embedding_meter(llm_client._gemini_request, result, model,
-                            args.embedding_limit or plan["base_embedding_http_max"], args.output.with_suffix(".vectors.db"))
-    with patch.object(llm_client, "_gemini_request", meter), tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
+    meter = embedding_meter(
+        embedding.get_embedding,
+        result,
+        model,
+        args.embedding_limit or plan["base_embedding_http_max"],
+        args.output.with_suffix(".vectors.db"),
+        embedding_name,
+        embedding_digest,
+    )
+    with patch_embedding_entrypoints(embedding, meter), tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
         folder = Path(temp)
         for case in cases:
             cid = case["case_id"]
@@ -698,7 +791,7 @@ def _run_study(cases, args, repeats, *, exploration):
                                 snapshot = export_snapshot(str(candidate), USER)
                                 for index in snapshot["memory_search"]:
                                     assert compute_text_hash(index["search_text"]) == index["text_hash"]
-                                    assert index["embedding_model"] == f"gemini:{EMBEDDING}"
+                                    assert index["embedding_model"] == embedding_name
                                 shutil.copyfile(candidate, shared)
                             trial_case = case if not exploration else {**case, "ground_truth": {
                                 **case["ground_truth"], "followup_questions": case["exploration_questions"]}}

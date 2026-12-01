@@ -14,9 +14,9 @@ import math
 from datetime import datetime
 from collections import Counter
 from typing import List, Dict, Any, Optional
-from .database import db_fetch_memory_search_rows, db_fetch_recurrences
-from .llm_client import tokenize_chinese, safe_embedding, tokenization_version
-from .temporal import active_at, local_instant, reference_time
+from backend.database import db_fetch_memory_search_rows, db_fetch_recurrences
+from .embedding import tokenize_chinese, safe_embedding, tokenization_version
+from backend.temporal import active_at, local_instant, reference_time
 
 
 def cosine_similarity(v1: List[float], v2: List[float]) -> float:

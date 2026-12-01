@@ -22,7 +22,7 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable
 
-from .database import (
+from backend.database import (
     build_search_text, compute_text_hash,
     db_add_memory_source, db_extraction_context, db_find_current_memories, db_get_memory, db_get_review,
     db_insert_review, db_list_reviews, db_mark_messages_extracted, db_list_memories,
@@ -30,8 +30,8 @@ from .database import (
     db_record_extraction_failures, db_resolve_review, db_store_memory, db_update_memory_embedding,
     db_users_with_pending_messages,
 )
-from .llm_client import embedding_model_name, safe_embedding, tokenize_chinese, tokenization_version
-from .temporal import local_instant
+from .embedding import embedding_model_name, safe_embedding, tokenize_chinese, tokenization_version
+from backend.temporal import local_instant
 
 SELF_ALIASES = {"我", "自己", "本人", "我自己", "使用者", "user"}
 STORE_MODALITIES = {"已確定", "意向"}

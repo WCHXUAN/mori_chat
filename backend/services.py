@@ -12,7 +12,7 @@ from .database import (
     db_commit_correction, build_search_text, compute_text_hash, db_get_draft, db_save_draft,
     db_get_memory, db_list_memories, db_confirm_diary_facts,
 )
-from .llm_client import batch_embeddings, tokenize_chinese, safe_embedding, tokenization_version
+from .memory.embedding import batch_embeddings, tokenize_chinese, safe_embedding, tokenization_version
 from .temporal import reference_time, successor_start
 
 PREVIEW_DRAFTS: Dict[str, Dict[str, Any]] = {}

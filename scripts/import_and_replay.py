@@ -16,11 +16,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from backend.database import db_eval_claim, db_eval_memory, db_insert_user, db_topic_claims, init_db
-from backend.extraction import extract_with_model
-from backend.llm_client import embedding_model_name, safe_embedding
-from backend.memory_pipeline import run_extraction_batch
+from backend.memory.extraction import extract_with_model
+from backend.memory.embedding import embedding_model_name, safe_embedding
+from backend.memory.pipeline import run_extraction_batch
 from backend.model_router import GeminiChatError, ModelRouter, SYSTEM_INSTRUCTION
-from backend.retrieval import hybrid_search
+from backend.memory.retrieval import hybrid_search
 from backend.services import (
     confirm_correction_commit, create_correction_preview, import_case_to_db, preview_note_correction,
 )

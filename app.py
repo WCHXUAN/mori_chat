@@ -17,7 +17,7 @@ from backend.chat import load_messages, save_chat_turn
 from backend.model_router import ModelRouter, GeminiChatError
 from backend.agent_tools import AGENT_TOOL_DEFINITIONS, execute_agent_tool
 from backend.diary import DiaryError, edit_diary, list_dates, read_diary, saved_diary, organize_topics
-from backend.memory_pipeline import (PipelineUnavailable, list_open_reviews, mock_extractor,
+from backend.memory.pipeline import (PipelineUnavailable, list_open_reviews, mock_extractor,
                                      reindex_embeddings, resolve_review, run_extraction_batch)
 try:  # 擷取模組需要 pydantic；未安裝時伺服器仍可啟動，只有 /api/extract 不可用
     from backend.extraction import ExtractionError, extract_facts, extract_with_model
@@ -30,7 +30,7 @@ from backend.database import (
     DEFAULT_DB_PATH, VersionConflict, init_db, export_snapshot, db_list_memories,
     db_get_draft, db_cancel_draft, db_topic_claims, db_users_with_pending_messages, db_list_chat_sessions,
 )
-from backend.memory_pipeline import due_reason, extraction_status
+from backend.memory.pipeline import due_reason, extraction_status
 from datetime import datetime, timezone
 from backend.services import confirm_correction_commit, preview_diary_facts, preview_note_correction
 from backend.auth import (register_user, create_session, get_user_for_token,

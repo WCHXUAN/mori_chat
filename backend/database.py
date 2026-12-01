@@ -417,7 +417,7 @@ def _migrate_reviews_check(conn: sqlite3.Connection) -> None:
 
 
 def _refresh_keyword_index(conn) -> None:
-    from .llm_client import tokenize_chinese, tokenization_version
+    from .memory.embedding import tokenize_chinese, tokenization_version
 
     version = tokenization_version()
     older = conn.execute(
