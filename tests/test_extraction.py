@@ -13,7 +13,7 @@ import unittest
 from types import SimpleNamespace
 
 try:
-    from backend.extraction import (
+    from backend.memory.extraction import (
         ExtractionError, ExtractionResult, extract_facts, validate_source_quotes,
     )
     HAS_DEPS = True

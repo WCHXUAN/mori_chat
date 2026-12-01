@@ -20,7 +20,7 @@ from backend.diary import DiaryError, edit_diary, list_dates, read_diary, saved_
 from backend.memory.pipeline import (PipelineUnavailable, list_open_reviews, mock_extractor,
                                      reindex_embeddings, resolve_review, run_extraction_batch)
 try:  # 擷取模組需要 pydantic；未安裝時伺服器仍可啟動，只有 /api/extract 不可用
-    from backend.extraction import ExtractionError, extract_facts, extract_with_model
+    from backend.memory.extraction import ExtractionError, extract_facts, extract_with_model
 except ImportError:
     extract_facts = None
 

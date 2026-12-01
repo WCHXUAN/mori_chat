@@ -70,7 +70,7 @@ def hybrid_search(
     allow_mock: bool = True,
 ) -> List[Dict[str, Any]]:
     """
-    執行 BM25 + 向量搜尋 + RRF 融合，並依 mode (current / at_date / original) 與 query_date 篩選有效記憶版本
+    執行 BM25 + 向量搜尋 + RRF 融合，並依 mode (current / at_date / original / revision_history) 與 query_date 篩選有效記憶版本
     """
     if not user_id:
         raise ValueError("缺少登入使用者識別。")
@@ -163,7 +163,7 @@ def hybrid_search(
 
         for key in ("tokens", "vec", "tokens_json", "vector_json"):
             del d[key]
-        ranked = sorted(
+    ranked = sorted(
         (d for d in docs if d["rrf_score"] > 0),
         key=lambda d: (-d["rrf_score"], d["id"])
     )

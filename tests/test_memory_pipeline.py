@@ -14,14 +14,14 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest.mock import patch
 
-from backend import memory_pipeline as mp
+from backend.memory import pipeline as mp
 from backend.database import (
     db_insert_user, db_list_reviews, db_save_chat_turn, get_connection, init_db,
 )
-from backend.llm_client import (
+from backend.memory.embedding import (
     EmbeddingError, embedding_model_name, get_embedding, safe_embedding,
 )
-from backend.retrieval import hybrid_search
+from backend.memory.retrieval import hybrid_search
 
 SESSION = "S1"
 
@@ -336,7 +336,7 @@ class TestLocalEmbedding(PipelineBase):
             self.assertEqual(safe_embedding("你好"), ([], "none"))
 
     def test_provider_selection_rules(self):
-        from backend.llm_client import embedding_provider
+        from backend.memory.embedding import embedding_provider
         with patch.dict(os.environ, {"EMBEDDING_PROVIDER": "", "MOCK_MODE": "true"}):
             self.assertEqual(embedding_provider(), "mock")
         with patch.dict(os.environ, {"EMBEDDING_PROVIDER": "", "MOCK_MODE": "false", "OPENAI_API_KEY": ""}):
@@ -370,9 +370,9 @@ class TestLocalEmbedding(PipelineBase):
 
 class TestMigration(PipelineBase):
     def test_keyword_migration_keeps_vectors_and_indexes_end_of_long_text(self):
-        from backend.llm_client import tokenize_chinese
+        from backend.memory.embedding import tokenize_chinese
         text = "。".join(["前段內容"] * 40 + ["火星觀測站，待確認"])
-        with patch("backend.llm_client._jieba_tokenizer", return_value=None):
+        with patch("backend.memory.embedding._jieba_tokenizer", return_value=None):
             tokens = tokenize_chinese("甲，乙。咖啡，咖啡")
             self.assertNotIn("甲乙", tokens)
             self.assertEqual(tokens.count("咖啡"), 2)
@@ -383,7 +383,7 @@ class TestMigration(PipelineBase):
             with get_connection(self.db) as conn:
                 conn.execute("UPDATE memory_search SET tokens_json='[]',prep_version='legacy'")
             before = self.rows("SELECT vector_json,embedding_model FROM memory_search")
-            with patch("backend.llm_client.get_embedding", side_effect=AssertionError("向量不得重算")):
+            with patch("backend.memory.embedding.get_embedding", side_effect=AssertionError("向量不得重算")):
                 init_db(self.db)
                 hits = hybrid_search(self.db, "火星觀測站", user_id=self.uid, ranking="bm25")
             self.assertTrue(hits)
@@ -477,7 +477,7 @@ class TestProductAcceptance(PipelineBase):
         self.assertIn({"event_id": "EVENT_" + first, "value": "尚未確定", "subject_id": "使用者"}, found)
 
     def test_product_full_quote_does_not_hide_unrepresented_clause(self):
-        from backend.extraction import _parse_result
+        from backend.memory.extraction import _parse_result
 
         source = "我喜歡烏龍茶，最近加入合唱團"
         mid = self.say(source)
@@ -655,7 +655,7 @@ class TestProductAcceptance(PipelineBase):
         self.assertEqual(len(self.rows("SELECT * FROM memories")),1)
 
     def test_single_event_drink_choice_and_compound_subject_and_venue_evaluation(self):
-        from backend.extraction import _parse_result
+        from backend.memory.extraction import _parse_result
 
         m1 = self.say("今天跟阿哲去聚餐，他點了燕麥拿鐵，我還是喝熱美式，我平常比較不喜歡喝太酸的咖啡。")
         m2 = self.say("阿哲是我研究所同學，平常週末有空就會一起去爬山。")
@@ -722,7 +722,7 @@ class TestProductAcceptance(PipelineBase):
         self.assertNotIn(m1, done_ids)  # 飲品名稱已保存，但無法單憑詞元核對整則。
 
     def test_relationship_deduplication_and_ticket_inquiry_event_linking(self):
-        from backend.extraction import _parse_result
+        from backend.memory.extraction import _parse_result
 
         m1 = self.say("林姿吟是我高中同學，我們認識五年了。")
         m2 = self.say("12月12日我們要去聽音樂會。")

@@ -15,9 +15,9 @@ from unittest.mock import patch
 import app
 from backend.database import db_list_memories, export_snapshot, init_db
 from backend.diary import local_date
-from backend.extraction import ExtractionResult
+from backend.memory.extraction import ExtractionResult
 from backend.model_router import ModelRouter
-from backend.retrieval import hybrid_search
+from backend.memory.retrieval import hybrid_search
 from backend.services import confirm_correction_commit
 
 
@@ -45,7 +45,7 @@ class FixtureRouter(ModelRouter):
 class TestProduct(unittest.TestCase):
     def test_live_acceptance_seed_has_same_day_history_and_triggers_on_count(self):
         from backend.database import db_extraction_context, db_users_with_pending_messages
-        from backend.memory_pipeline import due_reason
+        from backend.memory.pipeline import due_reason
         from backend.temporal import reference_time
         from scripts.verify_product_live import MESSAGES, seed_messages
 
@@ -179,6 +179,23 @@ class TestProduct(unittest.TestCase):
         self.assertEqual({m["status"] for m in versions}, {"corrected", "current"})
         self.assertEqual(next(m["value"] for m in versions if m["status"] == "current"), "4 月 12 日")
         self.assertIn("4 月 12 日", str(self.api(self.alice, self.datepath)["paragraphs"]))
+
+    def test_revision_history_includes_corrected_version_but_original_does_not(self):
+        claim = self.seed()
+        draft = self.api(self.alice, "/corrections/preview", {
+            "claim_id": claim["claim_id"], "instruction": "當時是 4 月 12 日。"})["data"]["draft"]
+        self.api(self.alice, "/corrections/confirm", {k: draft[k] for k in ("preview_id", "request_id")})
+        args = {"db_path": self.db, "query_text": "看展日期", "user_id": self.user, "ranking": "bm25"}
+        old = hybrid_search(**args, mode="original", query_date=self.day)
+        self.assertEqual([r["value"] for r in old], ["4 月 12 日"])
+        history = hybrid_search(**args, mode="revision_history")
+        self.assertEqual([(r["value"], r["status"]) for r in history],
+                         [("4 月 10 日", "corrected"), ("4 月 12 日", "current")])
+        router = ModelRouter("gemini", "offline")
+        for question, mode in [("最初的看展日期？", "original"), ("看展日期曾經記錯成什麼？", "revision_history")]:
+            with patch.object(router, "_run_agent", return_value="固定測試回覆") as agent:
+                router.generate([], question, db_path=self.db, user_id=self.user)
+                self.assertIn("時間模式 " + mode, agent.call_args.args[2][0]["content"])
 
     def test_old_preview_conflicts_after_diary_edit(self):
         claim = self.seed()

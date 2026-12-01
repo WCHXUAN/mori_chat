@@ -197,7 +197,7 @@ def confirm_correction_commit(
     if draft.get("persistent") and request_id not in (None, draft["request_id"]):
         raise ValueError("預覽提交識別碼不符。")
     if draft.get("operation") == "add_facts":
-        from .memory_pipeline import _new_memory, make_search_record
+        from .memory.pipeline import _new_memory, make_search_record
         prepared = []
         for candidate in draft["facts"]:
             memory = _new_memory(candidate)
@@ -335,7 +335,7 @@ def preview_note_correction(db_path: str, user_id: str, claim_id: str, instructi
         )
         draft["check_all_refs"] = method == "D"
         if mem["temporal_scope"] == "週期性" and operation in ("correct", "successor"):
-            from .memory_pipeline import recurrence_rule
+            from .memory.pipeline import recurrence_rule
             draft["recurrence"] = recurrence_rule(value, (valid_from or reference_time().date().isoformat())[:10])
             draft["stop_recurrence"] = bool(re.search("不再固定|取消每[週月]|改為單次", turns[-1]))
         for item in draft["claims"]:
@@ -348,7 +348,7 @@ def preview_note_correction(db_path: str, user_id: str, claim_id: str, instructi
 
 
 def preview_diary_facts(db_path: str, user_id: str, claim_id: str, extractor) -> dict:
-    from .memory_pipeline import fact_to_candidate
+    from .memory.pipeline import fact_to_candidate
     claim, refs, _, _ = db_get_correction_context(db_path, user_id, claim_id)
     if not claim or not claim["note_id"].startswith("DIARY_") or refs:
         raise ValueError("請選擇已儲存、尚無記憶引用的句子。")

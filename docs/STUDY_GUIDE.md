@@ -6,8 +6,8 @@
 
 1. 從 `app.py` 的 `do_GET`、`do_POST` 找到瀏覽器送出的 API。理解 `_require_user` 如何由 Cookie 找到帳號。
 2. 接著讀 `backend/chat.py` 的 `save_chat_turn(db_path, text, request_id, reply_generator, user_id)`。輸入一輪聊天，輸出使用者及助理訊息。資料庫同時寫兩筆，重送會回傳先前結果。
-3. 讀 `backend/extraction.py` 的 `ExtractedFact`，再讀 `backend/memory_pipeline.py` 的 `run_extraction_batch`、`fact_to_candidate`、`merge_candidate`。追蹤一段原話如何變成記憶與來源。
-4. 讀 `backend/retrieval.py` 的 `hybrid_search`。輸入文字、使用者與日期，輸出排名後的有效版本。`ModelRouter.generate` 將前幾筆記憶交給聊天模型。
+3. 讀 `backend/memory/extraction.py` 的 `ExtractedFact`，再讀 `backend/memory/pipeline.py` 的 `run_extraction_batch`、`fact_to_candidate`、`merge_candidate`。追蹤一段原話如何變成記憶與來源。
+4. 讀 `backend/memory/retrieval.py` 的 `hybrid_search`。輸入文字、使用者與日期，輸出排名後的有效版本。`ModelRouter.generate` 將前幾筆記憶交給聊天模型。
 5. 讀 `backend/diary.py` 的 `read_diary`、`validate_diary`、`edit_diary`。前兩者為每個生成句保留來源，最後一個比對手寫文字並留存歷史。
 6. 研究核心是 `backend/services.py` 的 `preview_note_correction`、`confirm_correction_commit`，以及 `backend/database.py` 的 `db_get_correction_context`、`db_commit_correction`。對照筆記如何找到引用，預覽在何處保存，以及確認時核對的版本。
 7. 最後讀 `scripts/run_research_protocol.py` 的 `run_trial`、`followup`，對照三組共同輸入與 D 的額外檢查。`scripts/import_and_replay.py` 則用預先寫定的計畫檢查共用資料庫更新。

@@ -229,7 +229,7 @@ class ModelRouter:
             anchor = query_date or (found_date[0] if found_date else None)
             ref_day = reference_time(anchor).date().isoformat()
             if re.search(
-                r"最一開始|一開始|最初|最早|修訂|歷史版本|歷史紀錄|歷史記錄|更正[前後紀記]|修正[前後紀記]|改期前|說錯過|有更正過|有修正過|有改期",
+                r"修訂|歷史版本|歷史紀錄|歷史記錄|更正紀錄|修正紀錄|更正前後|修正前後|記錯|說錯過|有更正過|有修正過|有改期",
                 user_text
             ):
                 mode = "revision_history"
@@ -237,7 +237,7 @@ class ModelRouter:
             elif query_date or found_date:
                 mode = "at_date"
 
-            elif re.search("原先|原訂|原本|更正前|改期前|以前", user_text):
+            elif re.search("最一開始|一開始|最初|最早|原先|原訂|原本|更正前|改期前|以前", user_text):
                 mode = "original"
             hits = hybrid_search(db_path, user_text, mode=mode, query_date=anchor,
                                  top_k=5, user_id=user_id, allow_mock=False)

@@ -44,7 +44,7 @@ class ResearchReadyTests(unittest.TestCase):
             message=SimpleNamespace(content="answer"))],usage=None)
         client=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(
             create=lambda **kw: (calls.append(kw), response)[1])))
-        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ,{"GEMINI_API_KEY":"offline"}), patch("openai.OpenAI",return_value=client):
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ,{"GROQ_API_KEY":"offline"}), patch("openai.OpenAI",return_value=client):
             path=Path(root)/"ledger.json"
             model=run.Model(10,0)
             model.scope=("F01",1,"B")
@@ -64,7 +64,7 @@ class ResearchReadyTests(unittest.TestCase):
             self.assertEqual(len(calls),4)
 
     def test_unknown_remote_outcome_is_not_resent(self):
-        with patch.dict(os.environ,{"GEMINI_API_KEY":"offline"}), patch("openai.OpenAI") as factory:
+        with patch.dict(os.environ,{"GROQ_API_KEY":"offline"}), patch("openai.OpenAI") as factory:
             model=run.Model(10,0); model.scope=("F01",1,"D")
             model.calls=[{"key":["F01",1,"D","followup/Q2"],"state":"pending",
                           "input_hash":run.digest([run.MODEL,run.TEMPERATURE,3000,"question",{}])}]
@@ -74,18 +74,22 @@ class ResearchReadyTests(unittest.TestCase):
 
     def test_vector_cache_survives_reopen_and_preserves_batch_order(self):
         seen=[]
-        def provider(texts, *, batch):
-            seen.append(list(texts))
-            return [[1. if s=="a" else 2.]*3072 for s in texts]
+        def provider(text):
+            seen.append(text)
+            return [1. if text=="a" else 2.]*1024
         with tempfile.TemporaryDirectory() as root:
             result={"embedding_calls":[]}
             model=SimpleNamespace(save=lambda:None,stop=False)
             db=Path(root)/"vectors.db"
-            first=run.embedding_meter(provider,result,model,20,db)
-            self.assertEqual([v[0] for v in first(["a","b","a"],batch=True)],[1,2,1])
-            second=run.embedding_meter(provider,result,model,20,db)
-            self.assertEqual(second(["b"],batch=False)[0][0],2)
-            self.assertEqual(seen,[["a","b"]])
+            first=run.embedding_meter(provider,result,model,20,db,"ollama:bge-m3","test-digest")
+            self.assertEqual([first(t)[0] for t in ("a","b","a")],[1,2,1])
+            second=run.embedding_meter(provider,result,model,20,db,"ollama:bge-m3","test-digest")
+            self.assertEqual(second("b")[0],2)
+            self.assertEqual(seen,["a","b"])
+            self.assertEqual(len(result["embedding_calls"]),2)
+            changed=run.embedding_meter(provider,result,model,20,db,"ollama:bge-m3","new-digest")
+            self.assertEqual(changed("b")[0],2)
+            self.assertEqual(seen,["a","b","b"])
 
     def test_interrupted_trial_recovers_persisted_commit_skips_prior_answers(self):
         from backend.services import import_case_to_db

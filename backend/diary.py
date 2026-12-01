@@ -127,7 +127,7 @@ def _related_memories(db_path, user_id, memories, messages, day=None):
         or " ".join(m["text"] for m in messages)[:300]
     if query.strip():
         try:  # 預取相關舊記憶；檢索失敗不應讓日記失敗
-            from .retrieval import hybrid_search
+            from .memory.retrieval import hybrid_search
             for hit in hybrid_search(db_path, query, mode="at_date" if day else "current", query_date=day,
                                      top_k=MAX_BACKGROUND + len(day_ids) + 3, user_id=user_id, allow_mock=False):
                 relevant = hit["bm25"] > 0 or (

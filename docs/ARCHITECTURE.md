@@ -6,8 +6,8 @@ flowchart LR
   HTTP --> Chat["chat.py 與 model_router.py"]
   HTTP --> Diary["diary.py"]
   HTTP --> Corrections["services.py 修正預覽及確認"]
-  Chat --> Search["retrieval.py 混合檢索"]
-  Diary --> Extract["extraction.py 與 memory_pipeline.py"]
+  Chat --> Search["memory/retrieval.py 混合檢索"]
+  Diary --> Extract["memory/extraction.py 與 memory/pipeline.py"]
   Extract --> DB[("database.py 與 SQLite")]
   Chat --> DB
   Diary --> DB

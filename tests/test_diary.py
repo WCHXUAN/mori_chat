@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from backend import diary
-from backend import memory_pipeline as mp
+from backend.memory import pipeline as mp
 from backend.database import (
     db_list_reviews, db_save_diary, get_connection, init_db,
 )
