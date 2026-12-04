@@ -319,103 +319,6 @@ def _columns(conn: sqlite3.Connection, table: str) -> set[str]:
     return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
 
 
-def _create_legacy_owner(conn: sqlite3.Connection) -> None:
-    # 舊資料不應被任意併入第一個註冊者；放在停用的 legacy 帳號下保留。
-    conn.execute(
-        """INSERT OR IGNORE INTO users
-           (id, email, display_name, password_hash, created_at, is_active)
-           VALUES (?, ?, ?, ?, datetime('now'), 0)""",
-        (LEGACY_USER_ID, "legacy@local.invalid", "舊版匯入資料", "!DISABLED!"),
-    )
-
-
-def _migrate_user_columns(conn: sqlite3.Connection) -> None:
-    """將舊版沒有 user_id 的十張資料表搬到新版結構，舊資料歸屬停用 legacy 帳號。"""
-    existing = [t for t in _USER_TABLES if _table_exists(conn, t)]
-    if not existing:
-        return
-    needs_migration = any("user_id" not in _columns(conn, t) for t in existing)
-    if not needs_migration:
-        return
-
-    _create_legacy_owner(conn)
-    conn.commit()
-    conn.execute("PRAGMA foreign_keys = OFF")
-    try:
-        conn.execute("BEGIN IMMEDIATE")
-        renamed = {}
-        for table in existing:
-            old_name = f"_mori_old_{table}"
-            if _table_exists(conn, old_name):
-                conn.execute(f'DROP TABLE "{old_name}"')
-            conn.execute(f'ALTER TABLE "{table}" RENAME TO "{old_name}"')
-            renamed[table] = old_name
-
-        _execute_script(conn, SCHEMA_SQL)
-
-        # 依外鍵依賴順序搬移。僅複製新舊 schema 都存在的欄位。
-        for table in _USER_TABLES:
-            old_name = renamed.get(table)
-            if not old_name:
-                continue
-            old_cols = _columns(conn, old_name)
-            new_cols = _columns(conn, table)
-            common = [c for c in old_cols if c in new_cols and c != "user_id"]
-            has_user = "user_id" in old_cols
-            insert_cols = common + ["user_id"]
-            select_cols = [f'"{c}"' for c in common]
-            if has_user:
-                select_cols.append(
-                    f"""CASE WHEN EXISTS (
-                        SELECT 1 FROM users u WHERE u.id = "{old_name}".user_id
-                    ) THEN "{old_name}".user_id ELSE '{LEGACY_USER_ID}' END"""
-                )
-            else:
-                select_cols.append(f"'{LEGACY_USER_ID}'")
-            if insert_cols:
-                cols_sql = ", ".join(f'"{c}"' for c in insert_cols)
-                vals_sql = ", ".join(select_cols)
-                conn.execute(
-                    f'INSERT OR IGNORE INTO "{table}" ({cols_sql}) '
-                    f'SELECT {vals_sql} FROM "{old_name}"'
-                )
-
-        for old_name in renamed.values():
-            conn.execute(f'DROP TABLE IF EXISTS "{old_name}"')
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.execute("PRAGMA foreign_keys = ON")
-
-
-def _ensure_added_columns(conn: sqlite3.Connection) -> None:
-    """既有資料庫補上後來新增的欄位（CREATE TABLE IF NOT EXISTS 不會改舊表）。"""
-    if "temporal_scope" not in _columns(conn, "memories"):
-        conn.execute("ALTER TABLE memories ADD COLUMN temporal_scope TEXT NOT NULL DEFAULT '未知'")
-    if "quote" not in _columns(conn, "memory_sources"):
-        conn.execute("ALTER TABLE memory_sources ADD COLUMN quote TEXT")
-    if "origin" not in _columns(conn, "note_claims"):
-        conn.execute("ALTER TABLE note_claims ADD COLUMN origin TEXT NOT NULL DEFAULT 'generated'")
-    if "source_manifest" not in _columns(conn, "notes"):
-        conn.execute("ALTER TABLE notes ADD COLUMN source_manifest TEXT NOT NULL DEFAULT '[]'")
-
-
-def _migrate_reviews_check(conn: sqlite3.Connection) -> None:
-    """舊版 memory_reviews 的 status CHECK 不含 'corrected'；重建資料表（量很小）。"""
-    row = conn.execute(
-        "SELECT sql FROM sqlite_master WHERE type='table' AND name='memory_reviews'"
-    ).fetchone()
-    if not row or "'corrected'" in row["sql"]:
-        return
-    conn.execute("ALTER TABLE memory_reviews RENAME TO _mori_old_memory_reviews")
-    conn.execute("DROP INDEX IF EXISTS idx_reviews_user_status")
-    _execute_script(conn, SCHEMA_SQL)
-    conn.execute("INSERT INTO memory_reviews SELECT * FROM _mori_old_memory_reviews")
-    conn.execute("DROP TABLE _mori_old_memory_reviews")
-
-
 def _refresh_keyword_index(conn) -> None:
     from .memory.embedding import tokenize_chinese, tokenization_version
 
@@ -434,12 +337,7 @@ def init_db(db_path: str | None = None, *, schema: str | None = None) -> None:
     """初始化單一 DB。先 users，再 sessions，再建立所有 user_id 業務資料表。"""
     with get_connection(db_path) as conn:
         _execute_script(conn, AUTH_SCHEMA_SQL)
-        _migrate_user_columns(conn)
         _execute_script(conn, SCHEMA_SQL)
-        _ensure_added_columns(conn)
-        _migrate_reviews_check(conn)
-        _refresh_keyword_index(conn)
-
 
 # ---------------------------------------------------------------------
 # 帳號 / Session 資料存取。密碼雜湊由 auth.py 計算，SQL 留在本模組。
