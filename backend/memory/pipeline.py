@@ -739,6 +739,7 @@ def _run_extraction_batch(db_path: str, user_id: str,
                     and any(_uncovered_clauses(m, accepted[m["id"]]))}
             summary["coverage_unverified"] += len(gaps)
             unresolved.update(gaps)
+        # !!!
         db_mark_messages_extracted(db_path, user_id,
             [(mid, "done", count) for mid, count in found.items() if mid not in unresolved], _now().isoformat())
         recoverable = []

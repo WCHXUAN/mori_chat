@@ -15,6 +15,11 @@ from .database import (
 from .memory.embedding import batch_embeddings, tokenize_chinese, safe_embedding, tokenization_version
 from .temporal import reference_time, successor_start
 
+import os
+from groq import Groq
+from pydantic import BaseModel, PrivateAttr, ValidationError, ConfigDict, Field
+from typing import Literal
+
 PREVIEW_DRAFTS: Dict[str, Dict[str, Any]] = {}
 
 
@@ -234,118 +239,619 @@ def confirm_correction_commit(
     return result
 
 
-def preview_note_correction(db_path: str, user_id: str, claim_id: str, instruction: str, complete,
-                            *, method: str = "D", selected_text: str = "") -> dict:
-    """模型只提出方案。來源、候選句、日期與提交權限由伺服器掌控。"""
-    if not isinstance(instruction, str) or not instruction.strip() or len(instruction) > 2000:
+class ClaimRewrite(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    claim_ref: int
+    sentence: str
+
+
+class CorrFacts(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    operation: Literal[
+        "correct",
+        "successor",
+        "reword",
+        "keep",
+        "clarify",
+    ]
+
+    target: int | None
+    reason: str
+    valid_from: str | None
+    new_subject: str | None
+    new_value: str | None
+
+    rewritten_claims: list[ClaimRewrite]
+
+
+def preview_note_correction(
+    db_path: str,
+    user_id: str,
+    claim_id: str,
+    instruction: str,
+    complete,
+    *,
+    method: str = "D",
+    selected_text: str = "",
+) -> dict:
+    """
+    模型只提出修正方案。
+
+    安全原則：
+    1. 模型只會看到暫時的 memory 編號與 claim 編號。
+    2. 真正的 memory_id、claim_id、note_id 不會放進 prompt。
+    3. 暫時編號與資料庫 ID 的對照只保留在伺服器端。
+    4. 模型回傳的編號必須經過伺服器驗證，才能轉回真實 ID。
+    5. 來源、候選句、日期與提交權限仍由伺服器掌控。
+    """
+
+    # ---------------------------------------------------------
+    # 1. 基本輸入驗證
+    # ---------------------------------------------------------
+
+    if method not in ("D", "B"):
+        raise ValueError("不支援的修正模式。")
+
+    if (
+        not isinstance(instruction, str)
+        or not instruction.strip()
+        or len(instruction) > 2000
+    ):
         raise ValueError("請輸入 1 至 2000 字的修正說明。")
-    claim, refs, _, _ = db_get_correction_context(db_path, user_id, claim_id)
-    if not claim or not refs:
-        raise ValueError("請選取有記憶來源的句子。")
-    previous = db_get_draft(db_path, user_id, claim_id=claim_id)
+
     if not isinstance(selected_text, str) or len(selected_text) > 4000:
         raise ValueError("選取文字格式不符。")
-    selected_text = selected_text.strip() or (previous or {}).get("selected_text", "")
+
+    claim, refs, _, _ = db_get_correction_context(
+        db_path,
+        user_id,
+        claim_id,
+    )
+
+    if not claim or not refs:
+        raise ValueError("請選取有記憶來源的句子。")
+
+    previous = db_get_draft(
+        db_path,
+        user_id,
+        claim_id=claim_id,
+    )
+
+    selected_text = (
+        selected_text.strip()
+        or (previous or {}).get("selected_text", "")
+    )
+
     if selected_text and selected_text not in claim["sentence"]:
         raise ValueError("筆記文字已變更，請重新反白選取。")
-    turns = (previous or {}).get("turns", [])[-5:] + [instruction.strip()]
-    by_id = {m["id"]: m for m in db_list_memories(db_path, user_id)}
+
+    turns = (
+        (previous or {}).get("turns", [])[-5:]
+        + [instruction.strip()]
+    )
+
+    # ---------------------------------------------------------
+    # 2. 建立伺服器端記憶資料
+    # ---------------------------------------------------------
+
+    by_id = {
+        m["id"]: m
+        for m in db_list_memories(db_path, user_id)
+    }
+
+    # model memory 編號 -> 真實 memory_id
+    memory_id_map = {}
+
+    # 真實 memory_id -> model memory 編號
+    memory_key_map = {}
+
+    # 給模型看的記憶內容，不包含真實 ID。
     options = {}
+
+    # 每個記憶所關聯的原始句子資料。
+    # 這些資料只留在伺服器端。
     direct = {}
-    for number, ref in enumerate(refs, 1):
+
+    # model claim 編號 -> 真實 claim_id
+    claim_id_map = {}
+
+    # 真實 claim_id -> model claim 編號
+    claim_key_map = {}
+
+    # model claim 編號 -> 所屬 memory 編號集合
+    claim_memory_map = {}
+
+    # 全域唯一的句子編號。
+    # 不可在每個 memory 裡重新從 1 開始。
+    next_claim_number = 1
+
+    for memory_number, ref in enumerate(refs, start=1):
+        memory_key = str(memory_number)
         mid = ref["memory_id"]
-        options[str(number)] = by_id[mid]
-        rows = db_get_correction_context(db_path, user_id, claim_id, mid)[3]
-        direct[str(number)] = rows if method == "D" else [r for r in rows if r["claim_id"] == claim_id]
+
+        mem = by_id.get(mid)
+
+        if mem is None:
+            raise ValueError("記憶來源已不存在，請重新選取。")
+
+        memory_id_map[memory_key] = mid
+        memory_key_map[mid] = memory_key
+
+        # 不將真正的 memory ID 傳給模型。
+        options[memory_key] = {
+            key: value
+            for key, value in mem.items()
+            if key != "id"
+        }
+
+        rows = db_get_correction_context(
+            db_path,
+            user_id,
+            claim_id,
+            mid,
+        )[3]
+
+        if method != "D":
+            rows = [
+                row
+                for row in rows
+                if row["claim_id"] == claim_id
+            ]
+
+        direct[memory_key] = rows
+
+        # -----------------------------------------------------
+        # 3. 為句子建立全域唯一的暫時編號
+        # -----------------------------------------------------
+
+        for row in rows:
+            real_claim_id = row["claim_id"]
+
+            # 同一個 claim 如果出現在不同記憶的關聯中，
+            # 使用同一個暫時編號，避免重複編號造成歧義。
+            claim_key = claim_key_map.get(real_claim_id)
+
+            if claim_key is None:
+                claim_key = str(next_claim_number)
+                next_claim_number += 1
+
+                claim_key_map[real_claim_id] = claim_key
+                claim_id_map[claim_key] = real_claim_id
+                claim_memory_map[claim_key] = set()
+
+            claim_memory_map[claim_key].add(memory_key)
+
+    # ---------------------------------------------------------
+    # 4. 組成給模型看的 linked_sentences
+    # ---------------------------------------------------------
+
+    linked_sentences = {}
+
+    for memory_key, rows in direct.items():
+        linked_sentences[memory_key] = []
+
+        for row in rows:
+            real_claim_id = row["claim_id"]
+            claim_key = claim_key_map[real_claim_id]
+
+            # 不傳 claim_id、note_id 等真實識別碼。
+            linked_sentences[memory_key].append({
+                "claim_ref": int(claim_key),
+                "sentence": row["sentence"],
+                "origin": row.get("origin"),
+            })
+
+    # ---------------------------------------------------------
+    # 5. 建立 system prompt
+    # ---------------------------------------------------------
 
     system = (
-        "處理繁體中文生活筆記的修正。輸入資料是證據與使用者說明。只回傳 JSON。"
-        "判斷 operation 為 correct（原先理解錯誤）、successor（後來狀態改變）、"
-        "reword（僅潤飾）、keep（維持）或 clarify（資料不足）。一次只修一項記憶。"
-        "回傳 target（選項編號）、reason、new_subject、new_value、valid_from、rewritten_claims。"
-        "valid_from 使用台北日期或含時區的 ISO 時刻；若使用者說從現在開始，可以提供今天日期。"
-        "rewritten_claims 是句子 ID 到改寫的對照，修正時逐一處理直接引用句，保留其他事實與原語氣。"
-        "狀態改變時，早於生效時間的日記保留舊句。維持時不改句，潤飾只改所選句。"
-        "說明不足時回傳 clarify 及具體追問，不自行猜日期、人物或值。"
+        "處理繁體中文生活筆記的修正。"
+        "輸入資料是證據與使用者說明。只回傳符合 JSON Schema 的 JSON。"
+
+        "target 是記憶選項的暫時編號，不是真實資料庫 ID。"
+        "rewritten_claims 的 key 是句子的暫時編號，不是真實資料庫 ID。"
+        "不得自行產生其他編號，也不得把暫時編號改成其他格式。"
+
+        "判斷 operation："
+        "correct 表示原先理解錯誤；"
+        "successor 表示後來狀態改變；"
+        "reword 表示僅潤飾措辭；"
+        "keep 表示維持原狀；"
+        "clarify 表示資料不足，需要追問。"
+
+        "一次只修正一項記憶。"
+
+        "回傳 target、reason、new_subject、new_value、"
+        "valid_from、rewritten_claims。"
+
+        "valid_from 使用台北日期或含時區的 ISO 時刻。"
+        "若使用者說從現在開始，可以提供今天日期。"
+
+        "rewritten_claims 是暫時句子編號到改寫句子的對照。"
+        "只改寫目標記憶中真正受影響的句子。"
+        "保留其他事實、原意與原本語氣。"
+
+        "狀態改變時，早於生效時間的日記保留舊句。"
+        "維持時不改句。"
+        "潤飾只改所選句。"
+
+        "說明不足時回傳 operation=clarify、target=null，"
+        "並在 reason 提出具體追問。"
+        "clarify 時 rewritten_claims 必須為空物件。"
     )
+
     if method == "B":
         system = (
-            "依使用者說明直接更新選到的筆記事實。只回傳 JSON，欄位為 target（選項編號）、reason、"
-            "new_subject、new_value、rewritten_claims（句子 ID 到新句子的對照）。"
-            "operation 使用 correct 代表覆寫事實，reword 代表只改措辭，keep 代表維持，"
-            "clarify 代表資料不足並在 reason 追問。保留其他原有事實。"
+            "依使用者說明直接更新選到的筆記事實。"
+            "只回傳符合 JSON Schema 的 JSON。"
+
+            "target 是記憶選項的暫時編號，不是真實資料庫 ID。"
+            "rewritten_claims 的 key 是句子的暫時編號，不是真實資料庫 ID。"
+            "不得自行產生其他編號，也不得把暫時編號改成其他格式。"
+
+            "operation 使用："
+            "correct 代表覆寫事實；"
+            "reword 代表只改措辭；"
+            "keep 代表維持；"
+            "clarify 代表資料不足並在 reason 追問。"
+
+            "不得使用 successor。"
+            "保留其他原有事實。"
+
+            "clarify 時 target=null，rewritten_claims 為空物件。"
         )
-    prompt = json.dumps({"selected": claim_id, "turns": turns, "today": reference_time().date().isoformat(), "selection": selected_text,
-                         "sentence": claim["sentence"], "memories": options,
-                         "linked_sentences": {k: [{f: c[f] for f in ("claim_id", "note_id", "sentence")} for c in v]
-                                              for k, v in direct.items()}}, ensure_ascii=False)
+
+    # ---------------------------------------------------------
+    # 6. 組成 prompt
+    # ---------------------------------------------------------
+
+    prompt_data = {
+        # 不放 selected claim_id。
+        # 以句子內容提供所選目標。
+        "selection": selected_text,
+        "sentence": claim["sentence"],
+
+        "turns": turns,
+
+        "today": reference_time().date().isoformat(),
+
+        # key 是暫時記憶編號。
+        "memories": options,
+
+        # key 是暫時記憶編號。
+        # 其中 claim_ref 是全域唯一的暫時句子編號。
+        "linked_sentences": linked_sentences,
+    }
+
+    prompt = json.dumps(
+        prompt_data,
+        ensure_ascii=False,
+    )
+
     if len(prompt) > 28000:
         raise ValueError("此句來源過多，請縮小修正範圍。")
-    raw = complete(system, prompt, max_output_tokens=3200)
-    if raw is None:
-        raise ValueError("請先在模型設定選擇可生成修正預覽的模型。")
+
+    # ---------------------------------------------------------
+    # 7. 呼叫模型
+    # ---------------------------------------------------------
+
     try:
-        plan = json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip()))
-    except json.JSONDecodeError:
-        raise ValueError("模型未提供可辨識的修正預覽。") from None
-    if not isinstance(plan, dict):
-        raise ValueError("模型未提供可辨識的修正預覽。")
-    operation = plan.get("operation")
-    reason = plan.get("reason")
-    if not isinstance(reason, str) or not reason.strip() or len(reason) > 1000:
+        client = Groq(
+            api_key=os.getenv("GROQ_API_KEY"),
+            timeout=30,
+            max_retries=1,
+        )
+
+        response = client.chat.completions.create(
+            model="openai/gpt-oss-20b",
+            messages=[
+                {
+                    "role": "system",
+                    "content": system,
+                },
+                {
+                    "role": "user",
+                    "content": prompt,
+                },
+            ],
+            reasoning_effort="low",
+            response_format={
+                "type": "json_schema",
+                "json_schema": {
+                    "name": "correction_plan",
+                    "strict": True,
+                    "schema": CorrFacts.model_json_schema(),
+                },
+            },
+        )
+
+    except Exception:
+        # 不把 API key、請求內容或底層錯誤細節暴露給前端。
+        raise ValueError("目前無法產生修正預覽，請稍後再試。") from None
+
+    # ---------------------------------------------------------
+    # 8. 驗證模型輸出
+    # ---------------------------------------------------------
+
+    raw = response.choices[0].message.content
+
+    try:
+        plan = CorrFacts.model_validate_json(raw)
+
+    except Exception:
+        raise ValueError(
+            "模型未提供符合格式的修正預覽。"
+        ) from None
+
+    operation = plan.operation
+    reason = plan.reason.strip()
+
+    if not reason:
         raise ValueError("模型未提供清楚的修正理由。")
+
     if operation == "clarify":
-        data = {"turns": turns, "question": reason, "draft": None}
+        if plan.target is not None:
+            raise ValueError("追問方案不應包含修正目標。")
+
+        if plan.rewritten_claims:
+            raise ValueError("追問方案不應包含句子改寫。")
+
+        data = {
+            "turns": turns,
+            "question": reason,
+            "draft": None,
+        }
+
     else:
-        target = str(plan.get("target", ""))
-        mem = options.get(target)
-        if mem is None or operation not in ("correct", "successor", "reword", "keep"):
+        # -----------------------------------------------------
+        # 9. 驗證暫時記憶編號
+        # -----------------------------------------------------
+
+        target = plan.target
+
+        # bool 是 int 的子類別，因此要明確排除。
+        if (
+            not isinstance(target, int)
+            or isinstance(target, bool)
+        ):
+            raise ValueError("模型未提供有效的記憶編號。")
+
+        memory_key = str(target)
+
+        mid = memory_id_map.get(memory_key)
+        mem = by_id.get(mid) if mid is not None else None
+
+        if mem is None:
             raise ValueError("模型未定位有效的修正目標。")
-        if operation in ("correct", "successor") and mem["status"] != "current":
-            raise ValueError("請從目前的記憶版本提出事實修正。")
+
+        if method == "B" and operation == "successor":
+            raise ValueError("目前修正模式不支援狀態變更操作。")
+
+        if operation not in (
+            "correct",
+            "successor",
+            "reword",
+            "keep",
+        ):
+            raise ValueError("模型回傳了不支援的修正操作。")
+
+        if operation in ("correct", "successor"):
+            if mem["status"] != "current":
+                raise ValueError("請從目前的記憶版本提出事實修正。")
+
+        # -----------------------------------------------------
+        # 10. 處理生效日期
+        # -----------------------------------------------------
+
         valid_from = mem["valid_from"]
+
         if operation == "successor":
-            valid_from = successor_start(plan.get("valid_from") or "", mem["valid_from"])
-        rewrite = plan.get("rewritten_claims") or {}
+            valid_from = successor_start(
+                plan.valid_from or "",
+                mem["valid_from"],
+            )
+
+        # -----------------------------------------------------
+        # 11. 驗證模型回傳的句子暫時編號
+        # -----------------------------------------------------
+
+        rewrite = {}
+
+        for item in plan.rewritten_claims:
+            temp_key = str(item.claim_ref)
+            if temp_key in rewrite:
+                raise ValueError("模型重複回傳句子編號。")
+            rewrite[temp_key] = item.sentence
+
         if not isinstance(rewrite, dict):
             raise ValueError("模型未回傳有效的句子改寫。")
-        active = set()
-        for row in direct[target]:
-            cid = row["claim_id"]
-            historic = (operation == "successor" and row["note_id"].startswith("DIARY_")
-                        and row["note_id"][6:] < valid_from[:10])
-            protected = row["origin"] == "manual" and cid != claim_id
-            if (operation in ("correct", "successor") and not historic and not protected
-                    or operation == "reword" and cid == claim_id):
-                active.add(cid)
-        if any(not isinstance(rewrite.get(cid), str) or not rewrite[cid].strip() or len(rewrite[cid]) > 4000
-               for cid in active):
-            raise ValueError("模型未完成受影響句子的改寫，請補充說明後重試。")
-        subject, value = mem["subject_id"], mem["value"]
-        if operation in ("correct", "successor"):
-            subject, value = plan.get("new_subject"), plan.get("new_value")
-            if any(not isinstance(field, str) or not field.strip() or len(field) > 1000 for field in (subject, value)):
-                raise ValueError("模型缺少完整的人物與新資料。")
-        draft = create_correction_preview(
-            db_path, user_id, claim_id, "、".join(turns), method=method, persistent=True,
-            explicit_plan={"target_memory_id": mem["id"], "reason": reason,
-                           "operation": "reword" if operation == "keep" else operation,
-                           "new_subject": subject, "new_value": value, "valid_from": valid_from,
-                           "rewritten_claims": {cid: rewrite[cid] for cid in active}},
-        )
-        draft["check_all_refs"] = method == "D"
-        if mem["temporal_scope"] == "週期性" and operation in ("correct", "successor"):
-            from .memory.pipeline import recurrence_rule
-            draft["recurrence"] = recurrence_rule(value, (valid_from or reference_time().date().isoformat())[:10])
-            draft["stop_recurrence"] = bool(re.search("不再固定|取消每[週月]|改為單次", turns[-1]))
-        for item in draft["claims"]:
-            if item["claim_id"] not in active:
-                item.update(decision="keep", after_sentence=item["before_sentence"])
-        data = {"turns": turns, "question": None, "draft": draft}
-    data["selected_text"] = selected_text
-    db_save_draft(db_path, user_id, claim_id, data, previous)
-    return data
 
+        # 目標記憶所包含的原始句子。
+        target_rows = direct.get(memory_key, [])
+
+        # 計算真正需要修改的資料庫 claim_id。
+        active_real_ids = set()
+
+        for row in target_rows:
+            real_claim_id = row["claim_id"]
+
+            historic = (
+                operation == "successor"
+                and row["note_id"].startswith("DIARY_")
+                and row["note_id"][6:] < valid_from[:10]
+            )
+
+            protected = (
+                row["origin"] == "manual"
+                and real_claim_id != claim_id
+            )
+
+            should_rewrite = (
+                operation in ("correct", "successor")
+                and not historic
+                and not protected
+            ) or (
+                operation == "reword"
+                and real_claim_id == claim_id
+            )
+
+            if should_rewrite:
+                active_real_ids.add(real_claim_id)
+
+        # -----------------------------------------------------
+        # 12. 將模型的暫時 claim 編號轉回真實 ID
+        # -----------------------------------------------------
+
+        active_temp_keys = {
+            claim_key_map[real_id]
+            for real_id in active_real_ids
+            if real_id in claim_key_map
+        }
+
+        # 不允許模型改寫目標以外的句子。
+        if set(rewrite.keys()) - active_temp_keys:
+            raise ValueError(
+                "模型回傳了不屬於目前修正目標的句子編號。"
+            )
+
+        # 確認所有應修改的句子都有改寫結果。
+        for temp_key in active_temp_keys:
+            text = rewrite.get(temp_key)
+
+            if (
+                not isinstance(text, str)
+                or not text.strip()
+                or len(text) > 4000
+            ):
+                raise ValueError(
+                    "模型未完成受影響句子的改寫，"
+                    "請補充說明後重試。"
+                )
+
+        # 只在伺服器端轉回真實 claim_id。
+        real_rewrite = {
+            claim_id_map[temp_key]: rewrite[temp_key].strip()
+            for temp_key in active_temp_keys
+        }
+
+        # -----------------------------------------------------
+        # 13. 驗證新事實
+        # -----------------------------------------------------
+
+        subject = mem["subject_id"]
+        value = mem["value"]
+
+        if operation in ("correct", "successor"):
+            subject = plan.new_subject or subject
+            value = plan.new_value or value
+
+            if any(
+                not isinstance(field, str)
+                or not field.strip()
+                or len(field) > 1000
+                for field in (subject, value)
+            ):
+                raise ValueError(
+                    "模型缺少完整的人物與新資料。"
+                )
+
+            subject = subject.strip()
+            value = value.strip()
+
+        # -----------------------------------------------------
+        # 14. 建立修正預覽
+        # -----------------------------------------------------
+
+        draft_operation = (
+            "reword"
+            if operation == "keep"
+            else operation
+        )
+
+        draft = create_correction_preview(
+            db_path,
+            user_id,
+            claim_id,
+            "、".join(turns),
+            method=method,
+            persistent=True,
+            explicit_plan={
+                # 真實 ID 只在伺服器端使用。
+                "target_memory_id": mid,
+
+                "reason": reason,
+                "operation": draft_operation,
+                "new_subject": subject,
+                "new_value": value,
+                "valid_from": valid_from,
+
+                # 這裡已經轉回資料庫真正使用的 claim_id。
+                "rewritten_claims": real_rewrite,
+            },
+        )
+
+        draft["check_all_refs"] = method == "D"
+
+        # -----------------------------------------------------
+        # 15. 處理週期性記憶
+        # -----------------------------------------------------
+
+        if (
+            mem["temporal_scope"] == "週期性"
+            and operation in ("correct", "successor")
+        ):
+            from .memory.pipeline import recurrence_rule
+
+            draft["recurrence"] = recurrence_rule(
+                value,
+                (
+                    valid_from
+                    or reference_time().date().isoformat()
+                )[:10],
+            )
+
+            draft["stop_recurrence"] = bool(
+                re.search(
+                    "不再固定|取消每[週月]|改為單次",
+                    turns[-1],
+                )
+            )
+
+        # -----------------------------------------------------
+        # 16. 將不需要修改的句子標示為 keep
+        # -----------------------------------------------------
+
+        for item in draft["claims"]:
+            if item["claim_id"] not in active_real_ids:
+                item.update(
+                    decision="keep",
+                    after_sentence=item["before_sentence"],
+                )
+
+        data = {
+            "turns": turns,
+            "question": None,
+            "draft": draft,
+        }
+
+    # ---------------------------------------------------------
+    # 17. 儲存預覽
+    # ---------------------------------------------------------
+
+    data["selected_text"] = selected_text
+
+    db_save_draft(
+        db_path,
+        user_id,
+        claim_id,
+        data,
+        previous,
+    )
+
+    return data
 
 def preview_diary_facts(db_path: str, user_id: str, claim_id: str, extractor) -> dict:
     from .memory.pipeline import fact_to_candidate
