@@ -783,6 +783,8 @@ def process_due_users(db_path: str, *, now: datetime | None = None,
 def list_open_reviews(db_path: str, user_id: str) -> list[dict]:
     out = []
     for r in db_list_reviews(db_path, user_id, "open"):
+        if r["kind"] == "conflict":
+            continue  # new reviews handled by MemoryService, not legacy chat
         item = {k: r[k] for k in ("id", "kind", "question", "quote", "existing_memory_id",
                                   "source_message_id", "created_at")}
         item["candidate"] = json.loads(r["candidate_json"])
@@ -799,6 +801,8 @@ def resolve_review(db_path: str, user_id: str, review_id: str, action: str) -> d
     review = db_get_review(db_path, user_id, review_id)
     if not review or review["status"] != "open":
         raise ValueError("找不到待確認項目，或它已經處理過了。")
+    if review["kind"] == "conflict":
+        raise ValueError("請使用 MemoryService 解決此衝突。")
     allowed = RESOLVE_ACTIONS[review["kind"]]
     if action not in allowed:
         raise ValueError(f"這個項目只能選擇：{'、'.join(sorted(allowed))}。")

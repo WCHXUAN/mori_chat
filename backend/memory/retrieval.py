@@ -17,6 +17,96 @@ from typing import List, Dict, Any, Optional
 from backend.database import db_fetch_memory_search_rows, db_fetch_recurrences
 from .embedding import tokenize_chinese, safe_embedding, tokenization_version
 from backend.temporal import active_at, local_instant, reference_time
+from .models import MemoryValidationError
+
+
+def parse_vector(record: dict) -> list[float]:
+
+    try:
+        vector = json.loads(record["vector_json"])
+
+        if (
+            not isinstance(vector, list)
+            or not vector
+            or len(vector) != record["dimension"]
+            or any(
+                type(x) not in (int, float)
+                or not math.isfinite(x)
+                for x in vector
+            )
+            or not any(vector)
+        ):
+            raise ValueError()
+
+        return vector
+
+    except (TypeError, ValueError, KeyError) as exc:
+        raise MemoryValidationError(
+            "記憶向量無效，請先重建 embedding。"
+        ) from exc
+
+
+def rank_vectors(
+    query_record: dict,
+    rows: list[dict],
+    *,
+    top_k: int | None = None,
+    min_similarity: float | None = None,
+    strict: bool = False,
+) -> list[dict]:
+
+    if top_k is not None and top_k < 0:
+        raise ValueError("top_k 不得小於零。")
+
+    try:
+        query_vector = parse_vector(query_record)
+        query_model = query_record["embedding_model"]
+
+        if not query_model or query_model == "none":
+            raise MemoryValidationError(
+                "Embedding 不可用。"
+            )
+
+    except (MemoryValidationError, KeyError):
+        if strict:
+            raise
+        return []
+
+    ranked = []
+
+    for row in rows:
+        try:
+            if row.get("embedding_model") != query_model:
+                raise MemoryValidationError("Embedding model 不一致。")
+
+            vector = parse_vector(row)
+            if len(vector) != len(query_vector):
+                raise MemoryValidationError("Embedding 維度不一致。")
+
+        except MemoryValidationError:
+            if strict:
+                raise
+            continue
+
+        similarity = cosine_similarity(
+            query_vector,
+            vector,
+        )
+
+        if min_similarity is not None and similarity <= min_similarity:
+            continue
+
+        ranked.append({
+            **row,
+            "cosine": similarity,
+        })
+
+    ranked.sort(key=lambda row: (-row["cosine"], row["id"]))
+
+    if top_k is not None:
+        ranked = ranked[:top_k]
+
+    return ranked
 
 
 def cosine_similarity(v1: List[float], v2: List[float]) -> float:

@@ -3,6 +3,7 @@ from ..temporal import TAIPEI, local_instant
 from ..database import db_get_memories_by_ids, db_user_message_times, get_connection
 from ..memory.pipeline import run_extraction_batch
 from ..memory.retrieval import hybrid_search
+from ..memory.fingerprint import memories_fingerprint
 from .models import DiaryContext, DiaryError, GeneratedDiary
 from .repository import DiaryRepository
 from .generator import DiaryGenerator
@@ -28,12 +29,12 @@ class DiaryService:
             summary=run_extraction_batch(repo.db_path,u,extractor=self.extractor,message_ids=[m['id'] for m in messages],retry=retry)
             if summary.get('error'):raise DiaryError('記憶擷取尚未完成。',503)
         memories=repo.get_day_memories(u,day); fp=repo.fingerprint(u,day)
-        if old and not old['needs_refresh'] and old['source_hash']==fp and all(m['status']!='corrected' for m in repo.get_linked_memories(u,old['diary_id'])):return dict(old,state='cached')
+        if old and old['source_hash']==fp:return dict(old,state='cached')
         try:background=self.related(u,day,' '.join(m['text'] for m in messages),{m['id'] for m in memories})
         except Exception:background=[]
         result=self.generator.generate(DiaryContext(day,memories,background,messages))
         if not result.content:return dict(old or {},state='empty')
-        return dict(repo.save(u,day,result,expected_revision=old['revision'] if old else 0,source_hash=fp),state='generated')
+        return dict(repo.save(u,day,result,expected_revision=old['revision'] if old else 0,source_hash=memories_fingerprint(memories+[m for m in background if m['id'] in result.memory_ids])),state='generated')
     def edit_diary(self,user_id,diary_id,new_content,*,expected_revision=None):
         if not isinstance(new_content,str):raise ValueError('日記內容必須為文字。')
         repo=self.repository; old=repo.get_by_id(user_id,diary_id)
@@ -48,7 +49,7 @@ class DiaryService:
 def saved_diary(db_path,user_id,day_str,**kwargs):
     repo=DiaryRepository(db_path); day=parse_day(day_str); d=repo.get(user_id,day)
     if not d:return {'status':'ok','entry_date':day.isoformat(),'title':'我的日記','content':'','revision':0,'memory_ids':[],'memories':[],'history':[],'needs_generation':bool(repo.get_day_messages(user_id,day) or repo.get_day_memories(user_id,day)),'generation_key':repo.fingerprint(user_id,day)}
-    linked=repo.get_linked_memories(user_id,d['diary_id']); stale=bool(d['needs_refresh'] or any(m['status']=='corrected' for m in linked) or (d['generator']!='manual' and d['source_hash']!=repo.fingerprint(user_id,day)))
+    linked=repo.get_linked_memories(user_id,d['diary_id']); stale=d['source_hash']!=repo.fingerprint(user_id,day)
     return dict(d,status='ok',memories=linked,history=repo.history(user_id,d['diary_id']),needs_generation=stale and d['generator']!='manual',needs_refresh=stale,generation_key=repo.fingerprint(user_id,day))
 
 def list_dates(db_path,user_id,month=None):

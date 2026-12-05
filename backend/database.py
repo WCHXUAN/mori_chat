@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS memories (
     relation TEXT NOT NULL,
     value TEXT NOT NULL,
     modality TEXT NOT NULL DEFAULT '已確定',
-    status TEXT NOT NULL CHECK(status IN ('current', 'historical', 'corrected')),
+    status TEXT NOT NULL CHECK(status IN ('current', 'historical', 'corrected', 'pending')),
     valid_from TEXT,
     valid_to TEXT,
     recorded_at TEXT NOT NULL,
@@ -239,9 +239,9 @@ CREATE TABLE IF NOT EXISTS diary_failures (
 CREATE TABLE IF NOT EXISTS memory_reviews (
     id TEXT NOT NULL,
     user_id TEXT NOT NULL,
-    kind TEXT NOT NULL CHECK(kind IN ('uncertain', 'update_suspect')),
+    kind TEXT NOT NULL CHECK(kind IN ('uncertain', 'update_suspect', 'conflict')),
     status TEXT NOT NULL DEFAULT 'open'
-        CHECK(status IN ('open', 'accepted', 'replaced', 'corrected', 'kept_both', 'rejected')),
+        CHECK(status IN ('open', 'accepted', 'replaced', 'corrected', 'kept_both', 'rejected', 'resolved')),
     question TEXT NOT NULL,
     candidate_json TEXT NOT NULL,
     existing_memory_id TEXT,
@@ -280,6 +280,7 @@ _USER_TABLES = (
     "conversations", "messages", "memories", "memory_sources", "notes",
     "note_claims", "claim_sources", "revisions", "memory_search",
     "memory_recurrences", "extraction_state", "memory_reviews",
+    "memory_review_members", "memory_review_resolutions",
 )
 
 
@@ -364,12 +365,30 @@ CREATE TABLE IF NOT EXISTS memory_diary_sources (
 );
 """
 
+MEMORY_CONFLICT_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS memory_review_members (
+ user_id TEXT NOT NULL, review_id TEXT NOT NULL, memory_id TEXT NOT NULL,
+ PRIMARY KEY(user_id,review_id,memory_id),
+ FOREIGN KEY(review_id,user_id) REFERENCES memory_reviews(id,user_id) ON DELETE CASCADE,
+ FOREIGN KEY(memory_id,user_id) REFERENCES memories(id,user_id) ON DELETE RESTRICT
+);
+CREATE INDEX IF NOT EXISTS idx_memory_review_member ON memory_review_members(user_id,memory_id);
+CREATE TABLE IF NOT EXISTS memory_review_resolutions (
+ user_id TEXT NOT NULL, review_id TEXT NOT NULL, memory_id TEXT NOT NULL,
+ decisions_json TEXT NOT NULL,
+ PRIMARY KEY(user_id,review_id),
+ FOREIGN KEY(review_id,user_id) REFERENCES memory_reviews(id,user_id) ON DELETE CASCADE,
+ FOREIGN KEY(memory_id,user_id) REFERENCES memories(id,user_id) ON DELETE RESTRICT
+);
+"""
+
 def init_db(db_path: str | None = None, *, schema: str | None = None) -> None:
     """初始化單一 DB。先 users，再 sessions，再建立所有 user_id 業務資料表。"""
     with get_connection(db_path) as conn:
         _execute_script(conn, AUTH_SCHEMA_SQL)
         _execute_script(conn, SCHEMA_SQL)
         _execute_script(conn, DIARY_SCHEMA_SQL)
+        _execute_script(conn, MEMORY_CONFLICT_SCHEMA_SQL)
 
 # ---------------------------------------------------------------------
 # 帳號 / Session 資料存取。密碼雜湊由 auth.py 計算，SQL 留在本模組。
@@ -625,7 +644,7 @@ def db_fetch_memory_search_rows(db_path: str | None, user_id: str):
                INNER JOIN memory_search AS ms
                  ON m.id = ms.memory_id AND m.user_id = ms.user_id
                INNER JOIN users AS u ON u.id = m.user_id
-               WHERE m.user_id = ? AND u.is_active = 1""",
+               WHERE m.user_id = ? AND u.is_active = 1 AND m.status != 'pending'""",
             (user_id,),
         ).fetchall()
         return [dict(row) for row in rows]
@@ -1165,7 +1184,7 @@ def db_list_memories(db_path: str | None, user_id: str) -> list[dict]:
             """SELECT m.*
                FROM memories AS m
                INNER JOIN users AS u ON u.id = m.user_id
-               WHERE m.user_id = ? AND u.is_active = 1
+               WHERE m.user_id = ? AND u.is_active = 1 AND m.status != 'pending'
                ORDER BY m.recorded_at DESC, m.logical_id, m.version DESC""",
             (user_id,),
         ).fetchall()
@@ -1431,7 +1450,7 @@ def db_day_memories(db_path: str | None, user_id: str, day: str):
         rows = conn.execute(
             """SELECT m.* FROM memories AS m
                INNER JOIN users AS u ON u.id = m.user_id
-               WHERE m.user_id = ? AND u.is_active = 1 AND m.status != 'corrected'
+               WHERE m.user_id = ? AND u.is_active = 1 AND m.status IN ('current','historical')
                ORDER BY m.recorded_at, m.id""",
             (user_id,),
         ).fetchall()
@@ -1719,7 +1738,7 @@ def db_topic_claims(db_path: str, user_id: str, *, materialize: bool = False) ->
         if materialize:
             conn.execute("BEGIN IMMEDIATE")
         point = reference_time()
-        rows = conn.execute("SELECT * FROM memories WHERE user_id=? AND status!='corrected' ORDER BY recorded_at,logical_id",
+        rows = conn.execute("SELECT * FROM memories WHERE user_id=? AND status IN ('current','historical') ORDER BY recorded_at,logical_id",
                             (user_id,)).fetchall()
         active = {row["id"]: row for row in rows if active_at(row, point)}
         if materialize:
