@@ -333,11 +333,43 @@ def _refresh_keyword_index(conn) -> None:
     )
 
 
+DIARY_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS diaries (
+ diary_id TEXT NOT NULL, user_id TEXT NOT NULL, entry_date TEXT NOT NULL,
+ title TEXT NOT NULL, content TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
+ needs_refresh INTEGER NOT NULL DEFAULT 0, generator TEXT NOT NULL,
+ generated_at TEXT NOT NULL, updated_at TEXT NOT NULL, source_hash TEXT NOT NULL DEFAULT '',
+ PRIMARY KEY(diary_id,user_id), UNIQUE(user_id,entry_date),
+ FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS diary_memories (
+ user_id TEXT NOT NULL, diary_id TEXT NOT NULL, memory_id TEXT NOT NULL,
+ PRIMARY KEY(user_id,diary_id,memory_id),
+ FOREIGN KEY(diary_id,user_id) REFERENCES diaries(diary_id,user_id) ON DELETE CASCADE,
+ FOREIGN KEY(memory_id,user_id) REFERENCES memories(id,user_id) ON DELETE RESTRICT
+);
+CREATE INDEX IF NOT EXISTS idx_diary_memory ON diary_memories(user_id,memory_id);
+CREATE TABLE IF NOT EXISTS diary_history (
+ user_id TEXT NOT NULL, diary_id TEXT NOT NULL, revision INTEGER NOT NULL,
+ title TEXT NOT NULL, content TEXT NOT NULL, memory_ids TEXT NOT NULL,
+ generator TEXT NOT NULL, generated_at TEXT NOT NULL, archived_at TEXT NOT NULL,
+ PRIMARY KEY(user_id,diary_id,revision),
+ FOREIGN KEY(diary_id,user_id) REFERENCES diaries(diary_id,user_id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS memory_diary_sources (
+ user_id TEXT NOT NULL, memory_id TEXT NOT NULL, diary_id TEXT NOT NULL, diary_revision INTEGER NOT NULL,
+ PRIMARY KEY(user_id,memory_id,diary_id,diary_revision),
+ FOREIGN KEY(memory_id,user_id) REFERENCES memories(id,user_id) ON DELETE CASCADE,
+ FOREIGN KEY(diary_id,user_id) REFERENCES diaries(diary_id,user_id) ON DELETE CASCADE
+);
+"""
+
 def init_db(db_path: str | None = None, *, schema: str | None = None) -> None:
     """初始化單一 DB。先 users，再 sessions，再建立所有 user_id 業務資料表。"""
     with get_connection(db_path) as conn:
         _execute_script(conn, AUTH_SCHEMA_SQL)
         _execute_script(conn, SCHEMA_SQL)
+        _execute_script(conn, DIARY_SCHEMA_SQL)
 
 # ---------------------------------------------------------------------
 # 帳號 / Session 資料存取。密碼雜湊由 auth.py 計算，SQL 留在本模組。

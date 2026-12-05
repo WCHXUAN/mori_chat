@@ -32,7 +32,7 @@ from backend.database import (
 )
 from backend.memory.pipeline import due_reason, extraction_status
 from datetime import datetime, timezone
-from backend.services import confirm_correction_commit, preview_diary_facts, preview_note_correction
+from backend.services import confirm_correction_commit, preview_note_correction
 from backend.auth import (register_user, create_session, get_user_for_token,
                           delete_session, SESSION_DAYS)
 
@@ -323,15 +323,9 @@ class MoriRequestHandler(BaseHTTPRequestHandler):
                 return
 
             if parsed.path == "/api/diary/save":
-                self._send_json(edit_diary(db_path, user["id"], payload.get("date"), payload.get("title"),
-                                           payload.get("text"), payload.get("revision")))
-                return
-
-            if parsed.path == "/api/diary/facts/preview":
-                extractor = product_extractor(self._router(user["id"]), batch=False) or self._extractor(user["id"])
-                if extractor is None:
-                    raise ExtractionError("尚未安裝擷取所需套件。")
-                self._send_json({"status": "ok", "data": preview_diary_facts(db_path, user["id"], payload["claim_id"], extractor)})
+                self._send_json(edit_diary(db_path, user["id"], payload.get("diary_id"),
+                                           payload.get("content"), payload.get("revision"),
+                                           complete=self._router(user["id"]).complete))
                 return
 
             if parsed.path == "/api/topics/organize":

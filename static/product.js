@@ -35,7 +35,7 @@ window.MoriProduct = (() => {
     if (!response.ok) throw new Error(result.message || '目前無法完成操作。');
     return result;
   };
-  const entryText = data => data.paragraphs.map(paragraph => paragraph.map(line => line.text).join('\n')).join('\n\n');
+  const entryText = data => data.content || '';
   const root = element('div', undefined, 'mori-topics w-full max-w-4xl mx-auto py-5 space-y-4');
   let currentPage, selectedDay, epoch = 0, diaryFields;
   let topicTimer, topicSignature;
@@ -129,8 +129,7 @@ window.MoriProduct = (() => {
     parent.append(action, holder);
   }
 
-  const dirty = () => diaryFields && (diaryFields.input.value !== diaryFields.text ||
-    diaryFields.title.value !== diaryFields.savedTitle);
+  const dirty = () => diaryFields && diaryFields.input.value !== diaryFields.text;
 
   const byId = id => document.getElementById(id);
   const autoAttempted = new Set();
@@ -177,60 +176,21 @@ window.MoriProduct = (() => {
 
   function showEditor(data, holder, day) {
     if (diaryFields) return;
-    const title = control('input', '日記標題');
-    const input = control('textarea', '日記內容');
-    title.value = data.title || '我的日記';
-    input.value = entryText(data);
-    input.rows = 8;
-    const preview = element('div', undefined, 'space-y-2');
-    const form = panel();
-    diaryFields = { input, title, text: input.value, savedTitle: title.value };
-    form.append(title, input, row(), preview);
-    form.children[2].append(button('儲存日記', async () => {
-      const result = await api('/api/diary/save', { date: day, title: title.value, text: input.value, revision: data.revision });
-      await showDiary(day, false);
-      report(result.changes.length ? '已儲存日記文字。' : '已儲存日記。');
-    }), button('取消編輯', () => {
-      if (!dirty() || window.confirm('捨棄尚未儲存的日記編輯？')) {
-        diaryFields = null;
-        holder.replaceChildren();
-      }
-    }), button('預覽文字差異', () => {
-      const left = entryText(data).split('\n'), right = input.value.split('\n');
-      while (left.length && right.length && left[0] === right[0]) { left.shift(); right.shift(); }
-      while (left.length && right.length && left.at(-1) === right.at(-1)) { left.pop(); right.pop(); }
-      preview.replaceChildren(element('del', left.join('\n') || '（空白）', 'block whitespace-pre-wrap'),
-        element('ins', right.join('\n') || '（刪除）', 'block whitespace-pre-wrap'));
-      const original = left.length === 1 && data.paragraphs.flat().find(claim => claim.text === left[0] && claim.memories.length);
-      if (original && right.length === 1 && right[0] && title.value === diaryFields.savedTitle) {
-        const slot = element('div');
-        preview.append(button('判斷是否同步記憶', () => openCorrection(slot, original.claim_id, left[0],
-          () => showDiary(day, false), '', '我將這句改成「' + right[0] + '」。請判斷是否涉及事實修正。')), slot);
-      }
-    }));
-    holder.replaceChildren(form);
-    input.focus();
-  }
-
-  function inspectManualClaim(claim, item, day) {
-    const holder = element('div', undefined, 'space-y-2');
-    item.append(button('檢查新事實', async () => {
-      if (dirty()) throw new Error('請先儲存日記中的文字。');
-      const result = await api('/api/diary/facts/preview', { claim_id: claim.claim_id });
-      const draft = result.data.draft;
-      holder.replaceChildren(element('p', result.data.question || draft?.reason || '這句沒有可新增的事實。'));
-      if (!draft) return;
-      for (const fact of draft.facts) holder.append(element('p',
-        [fact.subject_id, fact.relation, fact.value, fact.modality].join(' · ')));
-      holder.append(button('確認加入記憶', async () => {
-        const result = await api('/corrections/confirm', { preview_id: draft.preview_id, request_id: draft.request_id });
-        await showDiary(day, false);
-        report(result.pending_reviews?.length ? '請前往「我的」處理待確認項目。' : '已加入記憶。');
-      }), button('取消', async () => {
-        await api('/corrections/cancel', { claim_id: claim.claim_id });
-        holder.replaceChildren();
-      }));
-    }), holder);
+    const input = control('textarea', '日記全文');
+    input.value = entryText(data); input.rows = 12;
+    const form = panel(); diaryFields = {input, text: input.value};
+    const actions = row();
+    actions.append(button('儲存並同步記憶', async () => {
+      input.disabled = true;
+      try {
+        report('正在分析日記修改並同步記憶…');
+        const result = await api('/api/diary/save', {diary_id:data.diary_id, content:input.value, revision:data.revision});
+        await showDiary(day,false);
+        report('已儲存。' + (result.memory_changes || []).map(x => '\n' + ({add:'新增',update:'修正',delete:'失效',unlink:'解除關聯',link:'建立關聯'}[x.action]) + '：' + x.reason).join(''));
+      } finally { input.disabled = false; }
+    }), button('取消編輯', () => { if (!dirty() || window.confirm('捨棄未儲存的編輯？')) { diaryFields=null; holder.replaceChildren(); } }));
+    form.append(element('p','儲存時 AI 將自動分析並更新記憶；省略文字不代表刪除記憶。','text-sm text-neutral-600'),input,actions);
+    holder.replaceChildren(form); input.focus();
   }
 
   async function organizeDay(day, request, retry) {
@@ -273,63 +233,17 @@ window.MoriProduct = (() => {
     byId('detailNoteTitle').textContent = data.title || '我的日記';
     byId('detailTopicTag').textContent = dates.dates.find(item => item.date === day)?.has_diary ? '已保存' : '';
     const editor = element('div');
-    const edit = button(data.revision ? '編輯日記' : '寫日記', () => showEditor(data, editor, day));
-    const organize = button('AI 整理這一天', () => organizeDay(day, request, true));
-    paragraphs.replaceChildren(status);
-    for (const lines of data.paragraphs) {
-      const para = element('p', undefined, 'leading-loose whitespace-pre-wrap');
-      lines.forEach(claim => {
-        const sentence = element('span', claim.text, claim.memories.length ? 'journal-claim' : '');
-        if (claim.memories.length || claim.messages.length) {
-          sentence.classList.add('cursor-pointer');
-          sentence.title = claim.memories.length ? '查看來源或反白修正' : '查看來源';
-          sentence.tabIndex = 0;
-          const inspect = () => {
-            const selection = window.getSelection();
-            const fragment = selection && sentence.contains(selection.anchorNode) && sentence.contains(selection.focusNode)
-              ? selection.toString().trim() : '';
-            if (claim.memories.length && fragment && claim.text.includes(fragment)) {
-              openJournalCorrection(claim, fragment, day);
-            } else if (!selection || selection.isCollapsed) {
-              openJournalSources(claim, day);
-            }
-          };
-          sentence.addEventListener('mouseup', inspect);
-          sentence.addEventListener('keyup', event => { if (event.key === 'Enter') inspect(); });
-          sentence.addEventListener('contextmenu', event => {
-            if (!claim.memories.length) return;
-            event.preventDefault();
-            inspect();
-          });
-        }
-        para.append(sentence);
-      });
-      paragraphs.append(para);
-    }
-    const actionable = data.paragraphs.flat().filter(claim => claim.memories.length || claim.messages.length ||
-      claim.origin === 'manual' && claim.text.trim());
-    const sources = element('details');
-    sources.append(element('summary', '來源與逐句修正', 'text-sm cursor-pointer'));
-    for (const claim of actionable) {
-      const slot = row();
-      slot.append(element('small', claim.text));
-      if (claim.memories.length || claim.messages.length) slot.append(button('查看句子來源', () => openJournalSources(claim, day)));
-      if (!claim.memories.length) inspectManualClaim(claim, slot, day);
-      sources.append(slot);
-    }
     const actions = row();
-    actions.append(edit, organize);
-    paragraphs.append(actions, editor);
-    if (actionable.length) paragraphs.append(sources);
-    if (data.history.length) {
-      const history = element('details');
-      history.append(element('summary', '日記歷史', 'cursor-pointer'));
-      for (const version of data.history) {
-        const item = element('details');
-        item.append(element('summary', '第 ' + version.revision + ' 版 · ' + version.recorded_at),
-          element('p', version.title), element('p', version.contents.map(c => c.sentence).join('\n'), 'whitespace-pre-wrap'));
-        history.append(item);
-      }
+    if (data.revision) actions.append(button('編輯日記', () => showEditor(data,editor,day)));
+    if (data.generator !== 'manual') actions.append(button('AI 整理這一天', () => organizeDay(day,request,true)));
+    paragraphs.replaceChildren(status,element('p',data.content || '尚無日記','leading-loose whitespace-pre-wrap'),actions,editor);
+    if (data.generator === 'manual' && data.needs_refresh) paragraphs.append(element('p','相關記憶或聊天已變動；保留手動編輯內容。','text-sm'));
+    const sources = element('details'); sources.append(element('summary','整篇日記的關聯記憶（' + (data.memories || []).length + '）','cursor-pointer'));
+    for (const m of data.memories || []) sources.append(element('p',[m.subject_id,m.relation,m.value,m.status === 'corrected' ? '已失效' : ''].filter(Boolean).join(' · ')));
+    paragraphs.append(sources);
+    if (data.history?.length) {
+      const history=element('details'); history.append(element('summary','日記歷史版本','cursor-pointer'));
+      for (const v of data.history) { const item=element('details'); item.append(element('summary','第 '+v.revision+' 版 · '+v.archived_at),element('p',v.content,'whitespace-pre-wrap')); history.append(item); }
       paragraphs.append(history);
     }
     const neighbors = data.related?.length ? data.related : dates.dates.filter(item => item.date !== day && item.has_diary).slice(0, 4);
@@ -349,33 +263,6 @@ window.MoriProduct = (() => {
     const drawer = byId('noteActionDrawer');
     drawer.classList.add('hidden');
     drawer.querySelector('.journal-form')?.remove();
-  }
-
-  function diaryDrawer() {
-    closeDiaryDrawer();
-    const drawer = byId('noteActionDrawer');
-    const slot = element('div', undefined, 'journal-form space-y-2');
-    for (const child of drawer.children) child.classList.add('mori-demo-contents');
-    drawer.append(slot);
-    drawer.classList.remove('hidden');
-    slot.append(button('收合', closeDiaryDrawer));
-    const content = element('div');
-    slot.append(content);
-    drawer.scrollIntoView({ block: 'nearest' });
-    return content;
-  }
-
-  function openJournalSources(claim, day) {
-    const holder = diaryDrawer();
-    holder.append(element('p', claim.text));
-    appendSources(holder, claim.messages, claim.memories, true);
-    if (claim.memories.length) holder.append(button('修正這句', () => openJournalCorrection(claim, '', day)));
-  }
-
-  function openJournalCorrection(claim, fragment, day) {
-    if (dirty()) return report('請先儲存或取消編輯。');
-    openCorrection(diaryDrawer(), claim.claim_id, claim.text, () => showDiary(day, false), fragment)
-      .catch(error => report(error.message));
   }
 
   async function showTopics(refresh = false, polling = false) {
