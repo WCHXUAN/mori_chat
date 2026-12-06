@@ -16,7 +16,9 @@ from urllib.parse import parse_qs, urlparse
 from backend.chat import load_messages, save_chat_turn
 from backend.model_router import ModelRouter, GeminiChatError
 from backend.agent_tools import AGENT_TOOL_DEFINITIONS, execute_agent_tool
-from backend.diary import DiaryError, edit_diary, list_dates, read_diary, saved_diary, organize_topics
+from backend.diary import DiaryError, edit_diary, list_dates, read_diary, saved_diary
+from backend.memory.repository import MemoryRepository
+from backend.memory.service import MemoryService
 from backend.memory.pipeline import (PipelineUnavailable, list_open_reviews, mock_extractor,
                                      reindex_embeddings, resolve_review, run_extraction_batch)
 try:  # 擷取模組需要 pydantic；未安裝時伺服器仍可啟動，只有 /api/extract 不可用
@@ -32,7 +34,7 @@ from backend.database import (
 )
 from backend.memory.pipeline import due_reason, extraction_status
 from datetime import datetime, timezone
-from backend.services import confirm_correction_commit, preview_note_correction
+from backend.memory.models import SourceRef
 from backend.auth import (register_user, create_session, get_user_for_token,
                           delete_session, SESSION_DAYS)
 
@@ -171,8 +173,7 @@ class MoriRequestHandler(BaseHTTPRequestHandler):
             return
 
         if parsed.path == "/corrections/draft":
-            claim_id = parse_qs(parsed.query).get("claim", [""])[0]
-            self._send_json({"status": "ok", "data": db_get_draft(db_path, user["id"], claim_id=claim_id)})
+            self._send_json({'status':'error','message':'舊句子修正介面已停用。'},status=410)
             return
 
         if parsed.path == "/api/diary/dates":
@@ -294,12 +295,21 @@ class MoriRequestHandler(BaseHTTPRequestHandler):
             if parsed.path == "/api/memory/extract":
                 # 手動觸發（例如使用者結束對話）：擷取尚未處理的訊息並保守合併進長期記憶。
                 self._send_json({"status": "ok", **run_extraction_batch(
-                    db_path, user["id"], extractor=self._extractor(user["id"]), retry=True)})
+                    db_path, user["id"], extractor=self._extractor(user["id"]), retry=True,
+                    memory_service=MemoryService(MemoryRepository(db_path), self._router(user["id"]).complete))})
                 return
 
             if parsed.path == "/api/memory/reviews/resolve":
-                self._send_json(resolve_review(db_path, user["id"], payload.get("id", ""),
-                                               payload.get("action", "")))
+                service=MemoryService(MemoryRepository(db_path), self._router(user['id']).complete)
+                rid=payload['id']
+                if payload.get('fields') is not None:
+                    refs=[SourceRef(**ref) for ref in payload['sources']]
+                    result=service.resolve_with_new(user['id'],rid,payload['fields'],refs,decisions=payload['decisions'])
+                elif payload.get('recheck'):
+                    result=service.recheck_review(user['id'],rid,candidate_memory_id=payload.get('memory_id'))
+                else:
+                    result=service.resolve_by_selection(user['id'],rid,payload['memory_id'])
+                self._send_json({'status':'ok','review':result})
                 return
 
             if parsed.path == "/api/memory/reindex":
@@ -330,29 +340,16 @@ class MoriRequestHandler(BaseHTTPRequestHandler):
 
             if parsed.path == "/api/topics/organize":
                 summary = run_extraction_batch(db_path, user["id"], extractor=self._extractor(user["id"]),
-                                               retry=True) if payload.get("extract") else None
-                organized = organize_topics(db_path, user["id"], self._router(user["id"]).complete) if payload.get("extract") else None
+                                               retry=True, memory_service=MemoryService(MemoryRepository(db_path), self._router(user["id"]).complete)) if payload.get("extract") else None
+                organized = None
                 self._send_json({"status": "ok", "extraction": summary, "organization": organized,
                                  "extraction_status": extraction_status(db_path, user["id"]),
                                  "claims": db_topic_claims(db_path, user["id"], materialize=True),
                                  "memories": db_list_memories(db_path, user["id"])})
                 return
 
-            if parsed.path == "/corrections/preview":
-                data = preview_note_correction(db_path, user["id"], payload["claim_id"], payload["instruction"],
-                                               self._router(user["id"]).complete,
-                                               selected_text=payload.get("selected_text", ""))
-                self._send_json({"status": "ok", "data": data})
-                return
-
-            if parsed.path == "/corrections/cancel":
-                db_cancel_draft(db_path, user["id"], payload["claim_id"])
-                self._send_json({"status": "ok"})
-                return
-
-            if parsed.path == "/corrections/confirm":
-                self._send_json(confirm_correction_commit(db_path, user["id"], payload["preview_id"],
-                                                         payload.get("request_id")))
+            if parsed.path in ('/corrections/preview','/corrections/cancel','/corrections/confirm'):
+                self._send_json({'status':'error','message':'舊句子修正介面已停用，請透過日記編輯或記憶衝突解決。'},status=410)
                 return
 
             self._send_json({"error": f"Unknown endpoint {parsed.path}"}, status=404)
@@ -381,7 +378,8 @@ def _auto_extract_tick(server, db_path, *, now=None):
         if router.provider == "mock" or extract_facts is None:
             continue
         logging.getLogger("mori.extraction").info("trigger reason=%s pending=%s", reason, row["pending"])
-        results.append(run_extraction_batch(db_path, row["user_id"], extractor=product_extractor(router)))
+        results.append(run_extraction_batch(db_path, row["user_id"], extractor=product_extractor(router),
+                                            memory_service=MemoryService(MemoryRepository(db_path), router.complete)))
     return results
 
 
@@ -423,10 +421,17 @@ def main():
     args = parser.parse_args()
     if args.embedding:
         os.environ["EMBEDDING_PROVIDER"] = args.embedding
-    elif "MOCK_MODE" not in os.environ:
-        os.environ.setdefault("EMBEDDING_PROVIDER",
-                              "gemini" if args.chat_mode != "mock" and os.getenv("GEMINI_API_KEY") else "bm25")
-
+    else:
+        os.environ.setdefault(
+            "EMBEDDING_PROVIDER",
+            "mock" if args.chat_mode == "mock" else "ollama",
+        )
+    if os.environ["EMBEDDING_PROVIDER"].strip().lower() == "bm25":
+        parser.error(
+            "新版記憶寫入需要 embedding 進行衝突偵測，"
+            "請使用 --embedding ollama、openai 或 gemini。"
+        )
+    
     # 帳號、Session、聊天、記憶與筆記共用唯一 SQLite 檔案。
     init_db(DB_PATH)
 

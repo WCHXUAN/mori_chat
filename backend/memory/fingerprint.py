@@ -2,11 +2,15 @@
 import hashlib
 import json
 
-FIELDS = ('topic_id', 'subject_id', 'relation', 'value', 'modality',
-          'temporal_scope', 'valid_from', 'valid_to')
+FIELDS = ('content','kind','event_time')
 
 def canonical(memory):
-    return {k: memory.get(k) for k in FIELDS}
+    from .event_time import normalize_rule
+    result = {k: memory.get(k) for k in FIELDS}
+    rule = result["event_time"]
+    if rule is not None:
+        result["event_time"] = normalize_rule({k: v for k,v in rule.items() if k not in ("id", "user_id", "memory_id")})
+    return result
 
 def stable_json(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)

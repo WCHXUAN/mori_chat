@@ -18,4 +18,10 @@ class GeneratedDiary:
     title: str
     content: str
     memory_ids: list[str]
-    generator: str = 'diary-v2'
+    generator: str = 'diary-v4'
+    message_ids: list[str] = field(default_factory=list)
+
+@dataclass(frozen=True)
+class DiarySources:
+    memory_ids: list[str] = field(default_factory=list)
+    message_ids: list[str] = field(default_factory=list)

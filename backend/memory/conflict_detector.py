@@ -1,35 +1,16 @@
-import json
-import math
 from .models import MemoryValidationError
 from .prompts import CONFLICT_SYSTEM_PROMPT
 from .source_checker import model_json
-from .fingerprint import canonical
 from .retrieval import rank_vectors
-
-def vector(record):
-    try:
-        v=json.loads(record['vector_json'])
-        if not isinstance(v,list) or not v or len(v)!=record['dimension'] or any(type(x) not in (int,float) or not math.isfinite(x) for x in v) or not any(v):
-            raise ValueError()
-        return v
-    except (TypeError, ValueError, KeyError) as exc:
-        raise MemoryValidationError('記憶向量無效，請先重建 embedding。') from exc
+from .fingerprint import canonical
 
 class ConflictDetector:
-    def __init__(self, complete):
-        self.complete=complete
+    def __init__(self, complete): self.complete=complete
 
     def detect(self, candidate, search, current):
-        top = rank_vectors(
-            query_record=search,
-            rows=current,
-            top_k=5,
-            min_similarity=None,
-            strict=True,
-        )
-        if not top:
-            return [], [], ''
-        obj=model_json(self.complete,CONFLICT_SYSTEM_PROMPT,{'candidate':dict(canonical(candidate),event_id=candidate.get('event_id')),'candidates':[dict(canonical(r),id=r['id'],event_id=r['event_id']) for r in top]})
+        top=rank_vectors(search,current,top_k=5,strict=True)
+        if not top: return [], [], ''
+        obj=model_json(self.complete,CONFLICT_SYSTEM_PROMPT,{'candidate':canonical(candidate),'candidates':[dict(canonical(r),id=r['id']) for r in top]})
         comparisons=obj.get('comparisons'); expected={r['id'] for r in top}; seen=set(); duplicates=[]; conflicts=[]
         if not isinstance(comparisons,list): raise MemoryValidationError('衝突判斷格式錯誤。')
         for item in comparisons:

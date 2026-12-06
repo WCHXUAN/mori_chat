@@ -12,7 +12,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Any
 
 from .database import db_record_tool_source
-from .memory.pipeline import _lock_for, merge_candidate, normalize_subject
+from .memory.models import SourceRef
+from .memory.service import MemoryService
+from .memory.repository import MemoryRepository
 from .memory.retrieval import hybrid_search
 from .temporal import local_instant
 
@@ -39,15 +41,11 @@ AGENT_TOOL_DEFINITIONS = [
         "parameters": {
             "type": "object",
             "properties": {
-                "subject_id": {"type": "string", "description": "主體（使用者或人物名稱）"},
-                "event_id": {"type": "string", "description": "事件或分類代碼，如 PERSONAL_PROFILE、PREFERENCE"},
-                "relation": {"type": "string", "description": "主體與內容的關係"},
-                "value": {"type": "string", "description": "事實內容"},
-                "topic_id": {"type": "string", "description": "主題，預設 general"},
-                "modality": {"type": "string", "description": "確定程度，預設 已確定"},
-                "valid_from": {"type": "string", "description": "YYYY-MM-DD，可省略"}
+                "content": {"type":"string","description":"完整原子事實"},
+                "kind": {"type":"string","enum":["event","status"]},
+                "event_time": {"type":"object","description":"event 必填，單次 start_date=YYYY-MM-DD；週期 frequency=WEEKLY/MONTHLY、weekdays_json=ISO星期數字陣列或 day_of_month。status 省略。","properties":{"start_date":{"type":"string"},"frequency":{"type":"string","enum":["WEEKLY","MONTHLY"]},"weekdays_json":{"type":"array","items":{"type":"integer"}},"day_of_month":{"type":"integer"},"interval_value":{"type":"integer"},"end_date":{"type":"string"}}}
             },
-            "required": ["subject_id", "event_id", "relation", "value"]
+            "required": ["content", "kind"]
         }
     },
     {
@@ -100,47 +98,21 @@ def search_memories(db_path: str, user_id: str, query: str,
     hits = hybrid_search(db_path, query.strip(), mode=mode, query_date=query_date,
                          top_k=top_k, user_id=user_id, allow_mock=False)
     return {"status": "ok", "count": len(hits), "memories": [
-        {k: h.get(k) for k in ("id", "logical_id", "topic_id", "subject_id",
-         "event_id", "relation", "value", "modality", "status", "valid_from",
-         "valid_to", "version", "recorded_at","rrf_score", "eligible", "filter_reason")}
+        {k: h.get(k) for k in ("id", "logical_id", "content", "kind", "event_time", "status", "version", "recorded_at", "rrf_score", "eligible")}
         for h in hits
     ]}
 
 
-def write_memory(db_path: str, user_id: str, subject_id: str, event_id: str,
-                 relation: str, value: str, topic_id: str = "general",
-                 modality: str = "已確定", valid_from: str | None = None, *, source_text: str) -> dict[str, Any]:
-    fields = {"subject_id": subject_id, "event_id": event_id,
-              "relation": relation, "value": value, "topic_id": topic_id,
-              "modality": modality}
-    for key, val in fields.items():
-        if not isinstance(val, str) or not val.strip():
-            raise ValueError(f"{key} 不可為空。")
-        if len(val) > 2000:
-            raise ValueError(f"{key} 長度不可超過 2000 個字元。")
-    if valid_from:
-        try:
-            datetime.strptime(valid_from, "%Y-%m-%d")
-        except ValueError:
-            raise ValueError("valid_from 必須使用 YYYY-MM-DD 格式。") from None
-    now = datetime.now(timezone.utc).isoformat()
-    explicit = re.search(r"(?:請|幫我|替我)\s*(?:記住|記下|記錄|保存|儲存|存下)", source_text)
-    negated = re.search(r"(?:不要|不用|不必|別|請勿).{0,8}(?:記住|記下|記錄|保存|儲存|存下)", source_text)
-    if not explicit or negated:
-        raise ValueError("只有使用者明確要求記住或保存時，才能寫入長期記憶。")
-    if value.strip() not in source_text:
-        raise ValueError("記憶值必須能在使用者原話中找到。")
-    source_id = db_record_tool_source(db_path, user_id, source_text, now)
-    candidate = {
-        **{key: val.strip() for key, val in fields.items()},
-        "subject_id": normalize_subject(subject_id),
-        "valid_from": valid_from or local_instant(now).date().isoformat(),
-        "effective_observed_at": now, "temporal_scope": "未知",
-        "message_id": source_id, "quote": source_text,
-    }
-    with _lock_for(user_id):
-        result = merge_candidate(db_path, user_id, candidate)
-    return {"status": "ok", "outcome": result, "source_message_id": source_id}
+def write_memory(db_path,user_id,content,kind,event_time=None,*,source_text,memory_service):
+    if memory_service is None: raise ValueError('缺少 MemoryService。')
+    explicit=re.search(r'(?:請|幫我|替我)\s*(?:記住|記下|記錄|保存|儲存|存下)',source_text)
+    negated=re.search(r'(?:不要|不用|不必|別|請勿).{0,8}(?:記住|記下|記錄|保存|儲存|存下)',source_text)
+    if not explicit or negated: raise ValueError('只有使用者明確要求記住時才能寫入。')
+    from .memory.event_time import validate_fields
+    fields=validate_fields(dict(content=content,kind=kind,event_time=event_time))
+    sid=db_record_tool_source(db_path,user_id,source_text,datetime.now(timezone.utc).isoformat())
+    r=memory_service.add_memory(user_id,fields,[SourceRef('message',sid)])
+    return dict(status='ok',outcome=r.status,memory_id=r.memory_id,review_id=r.review_id,reason=r.reason,source_message_id=sid)
 
 
 def get_date_info(date: str | None = None,
@@ -289,7 +261,7 @@ def calculate(expression: str) -> dict[str, Any]:
 
 
 def execute_agent_tool(db_path: str, user_id: str, name: str,
-                       arguments: dict[str, Any], *, source_text: str | None = None) -> dict[str, Any]:
+                       arguments: dict[str, Any], *, source_text: str | None = None, memory_service=None) -> dict[str, Any]:
     """執行工具；使用者 ID 一律取自已驗證的登入 Session。"""
     if not isinstance(arguments, dict):
         raise ValueError("工具參數必須是 JSON 物件。")
@@ -300,7 +272,7 @@ def execute_agent_tool(db_path: str, user_id: str, name: str,
     if name == "write_memory":
         if not source_text:
             raise ValueError("請在聊天中明確提出保存要求。")
-        return write_memory(db_path, user_id, **arguments, source_text=source_text)
+        return write_memory(db_path, user_id, **arguments, source_text=source_text,memory_service=memory_service)
     if name == "today":  # 已從模型工具清單移除（由 get_date_info 取代），保留供舊呼叫端使用
         return get_today()
     if name == "get_date_info":

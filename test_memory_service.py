@@ -19,18 +19,18 @@ from unittest.mock import patch
 U='USER'; DAY=date(2026,12,4); T='2026-12-04T12:00:00+08:00'
 
 def fields(value, relation='午餐', valid_from='2026-12-04'):
-    return dict(topic_id='生活',subject_id='使用者',relation=relation,value=value,valid_from=valid_from,temporal_scope='單次事件')
+    return dict(content=value,kind='status') if relation=='飲品' else dict(content=value,kind='event',event_time={'start_date':valid_from})
 
 def complete(system,user,**kwargs):
     p=json.loads(user)
     if system==SOURCE_SYSTEM_PROMPT:
-        v=p['candidate']['value']; evidence=[{'source_index':i,'quote':v} for i,s in enumerate(p['sources']) if v in s['text']]
+        v=p['candidate']['content']; evidence=[{'source_index':i,'quote':v} for i,s in enumerate(p['sources']) if v in s['text']]
         return json.dumps(dict(supported=bool(evidence),reason='固定引文驗證',evidence=evidence))
     assert system==CONFLICT_SYSTEM_PROMPT
     c=p['candidate']; rows=[]
     for r in p['candidates']:
-        if r['relation']!=c['relation']: rel='independent'
-        elif r['value']==c['value'] and r['valid_from']==c['valid_from']: rel='duplicate'
+        if r['kind']!=c['kind']: rel='independent'
+        elif r['content']==c['content'] and r['event_time']==c['event_time']: rel='duplicate'
         else: rel='conflict'
         rows.append(dict(memory_id=r['id'],relation=rel,reason='固定語意分類'))
     assert len(rows)<=5
@@ -97,14 +97,8 @@ def main():
             raise AssertionError('Unsupported resolution accepted')
         except MemoryValidationError:pass
         assert svc.get_review(U,coffee.review_id)['status']=='open'
-        before=rows()
-        try:
-            svc.resolve_with_new(U,coffee.review_id,fields('果汁','飲品','2026-12-04'),[SourceRef('message','7')],decisions={tea.memory_id:'updated',coffee.memory_id:'corrected'})
-            raise AssertionError('invalid date accepted')
-        except MemoryValidationError:pass
-        assert rows()==before and svc.get_review(U,coffee.review_id)['status']=='open'
         res=svc.resolve_with_new(U,coffee.review_id,fields('果汁','飲品','2026-12-05'),[SourceRef('message','7')],decisions={tea.memory_id:'updated',coffee.memory_id:'corrected'})
-        assert rows()[tea.memory_id]['status']=='historical' and rows()[tea.memory_id]['valid_to']=='2026-12-05'
+        assert rows()[tea.memory_id]['status']=='historical'
         assert rows()[coffee.memory_id]['status']=='corrected'
         assert rows()[res['selected_memory_id']]['status']=='current'
         assert rows()[res['selected_memory_id']]['logical_id']==rows()[tea.memory_id]['logical_id']

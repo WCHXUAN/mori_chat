@@ -20,9 +20,7 @@ def reference_time(value: str | None = None) -> datetime:
 
 
 def active_at(memory, point: datetime) -> bool:
-    return (memory["status"] in ("current", "historical")
-            and (not memory["valid_from"] or local_instant(memory["valid_from"]) <= point)
-            and (not memory["valid_to"] or point < local_instant(memory["valid_to"])))
+    return memory['status'] == 'current'
 
 
 def successor_start(value: str, previous: str | None, *, observed: str | None = None) -> str:

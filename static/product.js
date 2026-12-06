@@ -46,8 +46,7 @@ window.MoriProduct = (() => {
     details.open = opened;
     details.append(element('summary', '查看來源', 'cursor-pointer'));
     for (const memory of memories) {
-      details.append(element('p', [memory.subject_id, memory.relation, memory.value,
-        memory.valid_from, memory.status === 'corrected' ? '已更正' : memory.modality].filter(Boolean).join(' · ')));
+      details.append(element('p', [memory.content, memory.event_time?.start_date, memory.status === 'corrected' ? '已更正' : ''].filter(Boolean).join(' · ')));
       for (const source of (memory.sources || [])) {
         appendMessage({ id: source.message_id, text: source.message_text, sent_at: source.sent_at }, source.quote);
       }
@@ -61,72 +60,6 @@ window.MoriProduct = (() => {
     }
     for (const message of messages) appendMessage(message);
     parent.append(details);
-  }
-
-  async function openCorrection(holder, claimId, sentence, refresh, selectedText = '', initial = '') {
-    const area = panel();
-    holder.replaceChildren(area);
-    area.append(element('h3', '修改這句', 'font-semibold'), element('blockquote', selectedText || sentence));
-    const state = element('div', undefined, 'space-y-2');
-    const input = control('textarea', '修正說明');
-    input.value = initial;
-    input.placeholder = '例如：我記錯了，當時說的是小安的偏好。';
-    const actions = row();
-    function display(data) {
-      state.replaceChildren();
-      if (!data) return;
-      for (const turn of data.turns) state.append(element('p', turn, 'text-sm whitespace-pre-wrap'));
-      if (data.question) state.append(element('p', data.question));
-      const draft = data.draft;
-      if (!draft) return;
-      state.append(element('p', draft.reason, 'font-medium'));
-      if (draft.operation !== 'reword' && draft.operation !== 'add_facts') state.append(element('p',
-        [draft.before.value, draft.after.value, draft.after.valid_from].filter(Boolean).join(' → ')));
-      for (const change of draft.claims.filter(item => item.decision === 'rewrite')) {
-        state.append(element('small', change.note_id?.startsWith('DIARY_') ? change.note_id.slice(6) + ' 日記' : '個人紀錄'),
-          element('del', change.before_sentence, 'block text-neutral-500'),
-          element('ins', change.after_sentence, 'block text-neutral-800'));
-      }
-      state.append(button('確認修正', async () => {
-        await api('/corrections/confirm', { preview_id: draft.preview_id, request_id: draft.request_id });
-        await refresh();
-        report('已儲存修正。');
-      }));
-    }
-    actions.append(button('取得預覽／補充', async () => {
-      const instruction = input.value.trim();
-      if (!instruction) throw new Error('請輸入修正說明。');
-      report('正在判讀修正內容…');
-      const result = await api('/corrections/preview', { claim_id: claimId, instruction, selected_text: selectedText });
-      input.value = '';
-      display(result.data);
-      report('');
-    }), button('取消', async () => {
-      await api('/corrections/cancel', { claim_id: claimId });
-      holder.replaceChildren();
-      report('已取消草稿。');
-    }));
-    area.append(input, actions, state);
-    display((await api('/corrections/draft?claim=' + encodeURIComponent(claimId))).data);
-    input.focus();
-  }
-
-  function addCorrection(parent, claim, text, refresh) {
-    const holder = element('div');
-    const selectedText = () => {
-      const selection = window.getSelection();
-      if (!selection || !parent.contains(selection.anchorNode) || !parent.contains(selection.focusNode)) return '';
-      const selected = selection.toString().trim();
-      return text.includes(selected) ? selected : '';
-    };
-    let beforeClick = '';
-    const action = button('修正這句', async () => {
-      const selected = selectedText() || beforeClick;
-      beforeClick = '';
-      await openCorrection(holder, claim, text, refresh, selected);
-    });
-    action.addEventListener('pointerdown', () => { beforeClick = selectedText(); });
-    parent.append(action, holder);
   }
 
   const dirty = () => diaryFields && diaryFields.input.value !== diaryFields.text;
@@ -186,10 +119,10 @@ window.MoriProduct = (() => {
         report('正在分析日記修改並同步記憶…');
         const result = await api('/api/diary/save', {diary_id:data.diary_id, content:input.value, revision:data.revision});
         await showDiary(day,false);
-        report('已儲存。' + (result.memory_changes || []).map(x => '\n' + ({add:'新增',update:'修正',delete:'失效',unlink:'解除關聯',link:'建立關聯'}[x.action]) + '：' + x.reason).join(''));
+        report('已儲存。' + (result.memory_changes || []).map(x => '\n' + ({added:'新增記憶',duplicate:'重用既有記憶',conflict:'衝突待確認',unsupported:'未寫入記憶',unlinked:'解除關聯',linked:'建立關聯'}[x.status] || x.action) + '：' + x.reason).join(''));
       } finally { input.disabled = false; }
     }), button('取消編輯', () => { if (!dirty() || window.confirm('捨棄未儲存的編輯？')) { diaryFields=null; holder.replaceChildren(); } }));
-    form.append(element('p','儲存時 AI 將自動分析並更新記憶；省略文字不代表刪除記憶。','text-sm text-neutral-600'),input,actions);
+    form.append(element('p','儲存時 AI 將驗證新增記憶及重新辨識來源；衝突待確認，省略文字不代表刪除記憶。','text-sm text-neutral-600'),input,actions);
     holder.replaceChildren(form); input.focus();
   }
 
@@ -237,10 +170,16 @@ window.MoriProduct = (() => {
     if (data.revision) actions.append(button('編輯日記', () => showEditor(data,editor,day)));
     if (data.generator !== 'manual') actions.append(button('AI 整理這一天', () => organizeDay(day,request,true)));
     paragraphs.replaceChildren(status,element('p',data.content || '尚無日記','leading-loose whitespace-pre-wrap'),actions,editor);
-    if (data.generator === 'manual' && data.needs_refresh) paragraphs.append(element('p','相關記憶或聊天已變動；保留手動編輯內容。','text-sm'));
+    if (data.generator === 'manual' && data.needs_refresh) paragraphs.append(element('p','相關記憶已變動；保留手動編輯內容。','text-sm'));
     const sources = element('details'); sources.append(element('summary','整篇日記的關聯記憶（' + (data.memories || []).length + '）','cursor-pointer'));
-    for (const m of data.memories || []) sources.append(element('p',[m.subject_id,m.relation,m.value,m.status === 'corrected' ? '已失效' : ''].filter(Boolean).join(' · ')));
+    for (const m of data.memories || []) sources.append(element('p',[m.content,m.event_time?.start_date,m.status === 'corrected' ? '已失效' : ''].filter(Boolean).join(' · ')));
     paragraphs.append(sources);
+    const chats = element('details'); chats.append(element('summary','整篇日記的關聯聊天（' + (data.messages || []).length + '）','cursor-pointer'));
+    for (const message of data.messages || []) {
+      chats.append(element('blockquote', message.text, 'whitespace-pre-wrap text-neutral-600'), element('small', message.sent_at));
+      if (message.id && !message.id.startsWith('U_CORR_')) chats.append(button('查看原始訊息', () => openJumpConfirmModal(null, message)));
+    }
+    paragraphs.append(chats);
     if (data.history?.length) {
       const history=element('details'); history.append(element('summary','日記歷史版本','cursor-pointer'));
       for (const v of data.history) { const item=element('details'); item.append(element('summary','第 '+v.revision+' 版 · '+v.archived_at),element('p',v.content,'whitespace-pre-wrap')); history.append(item); }
@@ -293,81 +232,25 @@ window.MoriProduct = (() => {
       extractionState.pending ? `${extractionState.pending} 則訊息待整理（累積 8 則或閒置 10 分鐘觸發）。` : '') +
       (data.organization?.failed ? ' 部分個人紀錄整理未通過檢查，已保留原文。' : ''));
     root.append(button('整理聊天中的新記憶', () => showTopics(true)));
-    const byId = new Map(data.memories.map(memory => [memory.id, memory]));
-    const groups = new Map();
-    for (const claim of data.claims) {
-      const memory = byId.get(claim.memory_id);
-      if (!memory || ['單次事件', '暫時性'].includes(memory.temporal_scope)) continue;
-      const tag = memory.relation + ' ' + memory.topic_id;
-      let category;
-      if (/關係|家人|同事|同學|朋友|身分|身份|互動|相處|稱呼|認識/.test(tag)) category = '人物關係';
-      else if (/樂器|興趣|攝影|練習|正在學|想學/.test(tag)) category = '興趣';
-      else if (/進度|目標|計畫|持續|待辦|購買|願望|意向/.test(tag) || memory.temporal_scope === '階段性') category = '持續事項與目標';
-      else if (/偏好|喜歡|常喝|平時|不愛|習慣|忌口/.test(tag) || memory.temporal_scope === '週期性') category = '偏好與習慣';
-      else if (memory.temporal_scope === '長期性') category = '重要紀錄';
-      if (!category) continue;
-      const person = memory.subject_id === '使用者' ? '' : memory.subject_id;
-      const key = [category, person].filter(Boolean).join(' · ');
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(claim);
-    }
-    for (const [title, claims] of groups) {
-      const section = panel();
-      section.append(element('h2', title, 'font-semibold'));
-      const paragraph = element('p', undefined, 'leading-loose');
-      const evidence = element('details');
-      evidence.append(element('summary', '來源與歷程', 'cursor-pointer text-sm'));
-      for (const claim of claims) {
-        const block = element('div', undefined, 'space-y-1 border-b border-neutral-100 pb-2');
-        const fragment = element('span', claim.sentence, 'cursor-pointer');
-        fragment.title = '可反白句子中的文字後修正';
-        fragment.addEventListener('mouseup', () => {
-          const selection = window.getSelection();
-          if (!selection || selection.isCollapsed || !fragment.contains(selection.anchorNode) ||
-              !fragment.contains(selection.focusNode)) return;
-          const selected = selection.toString().trim();
-          if (!selected || !claim.sentence.includes(selected)) return;
-          evidence.open = true;
-          openCorrection(block.lastElementChild, claim.claim_id, claim.sentence, () => showTopics(), selected)
-            .catch(error => report(error.message));
-        });
-        paragraph.append(fragment);
-        block.append(element('small', claim.sentence));
-        const memory = byId.get(claim.memory_id);
-        if (memory) {
-          appendSources(block, [], [memory]);
-          const earlier = data.memories.filter(m => m.logical_id === memory.logical_id && m.id !== memory.id);
-          if (earlier.length) {
-            const versions = element('details');
-            versions.append(element('summary', '歷史與修訂'));
-            for (const old of earlier) {
-              const state = old.status === 'corrected' ? '已更正' : '歷史狀態';
-              versions.append(element('p', [state, old.value, old.valid_from, old.valid_to].filter(Boolean).join(' · ')));
-              appendSources(versions, [], [old]);
-            }
-            block.append(versions);
-          }
-        }
-        addCorrection(block, claim.claim_id, claim.sentence, () => showTopics());
-        evidence.append(block);
+    for (const [kind,title] of [['status','目前狀態與習慣'],['event','事件']]) {
+      const section=panel(); section.append(element('h2',title,'font-semibold'));
+      for (const memory of data.memories.filter(m=>m.kind===kind && m.status==='current')) {
+        const block=element('div',undefined,'space-y-1 border-b border-neutral-100 pb-2');
+        block.append(element('p',memory.content));
+        if(memory.event_time) block.append(element('small',[memory.event_time.start_date,memory.event_time.frequency,memory.event_time.weekdays_json?.join(', '),memory.event_time.end_date].filter(Boolean).join(' · ')));
+        appendSources(block,[],[memory]);
+        const earlier=data.memories.filter(m=>m.logical_id===memory.logical_id && m.id!==memory.id);
+        if(earlier.length){const versions=element('details');versions.append(element('summary','歷史與修訂'));for(const old of earlier) versions.append(element('p',`${old.status} · ${old.content}`));block.append(versions);}
+        section.append(block);
       }
-      section.append(paragraph, evidence);
       root.append(section);
     }
-    if (!groups.size) root.append(element('p', '目前沒有長期紀錄。可以先聊天，再整理新記憶。'));
-    if (reviews.reviews.length) {
-      const section = panel();
-      section.append(element('h2', '待確認的記憶', 'font-semibold'));
-      const labels = { accept: '確認', replace: '後來改變', correct: '原先記錯', keep_both: '兩者皆保留', reject: '略過' };
-      for (const item of reviews.reviews) {
-        const choices = row();
-        for (const action of item.actions) {
-          choices.append(button(labels[action] || action, async () => {
-            await api('/api/memory/reviews/resolve', { id: item.id, action });
-            await showTopics();
-          }));
-        }
-        section.append(element('p', item.question), choices);
+    if(reviews.reviews.length){
+      const section=panel();section.append(element('h2','待確認的記憶','font-semibold'));
+      for(const item of reviews.reviews){
+        section.append(element('p',item.question));
+        if(item.stale){section.append(button('重新檢查',async()=>{await api('/api/memory/reviews/resolve',{id:item.id,recheck:true});await showTopics();}));continue;}
+        for(const m of item.memories){section.append(element('p',`${m.content} · ${m.status}`),button('選擇此記憶',async()=>{await api('/api/memory/reviews/resolve',{id:item.id,memory_id:m.id});await showTopics();}));}
       }
       root.append(section);
     }

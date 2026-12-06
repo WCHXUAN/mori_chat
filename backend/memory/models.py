@@ -16,3 +16,17 @@ class AddMemoryResult:
 
 class MemoryValidationError(ValueError):
     pass
+
+
+@dataclass(frozen=True)
+class PreparedMemoryAdd:
+    candidate: dict
+    refs: tuple[SourceRef, ...]
+    sources: list[dict]
+    current: list[dict]
+    search: dict | None
+    evidence: list[dict]
+    duplicates: list[str]
+    conflicts: list[str]
+    question: str = ''
+    rejection: str | None = None

@@ -73,27 +73,18 @@ CREATE INDEX IF NOT EXISTS idx_messages_user_session
     ON messages(user_id, session_id, sent_at);
 
 CREATE TABLE IF NOT EXISTS memories (
-    id TEXT NOT NULL,
+    id TEXT PRIMARY KEY NOT NULL,
     user_id TEXT NOT NULL,
     logical_id TEXT NOT NULL,
-    version INTEGER NOT NULL,
-    topic_id TEXT NOT NULL,
-    subject_id TEXT NOT NULL,
-    event_id TEXT NOT NULL,
-    relation TEXT NOT NULL,
-    value TEXT NOT NULL,
-    modality TEXT NOT NULL DEFAULT '已確定',
-    status TEXT NOT NULL CHECK(status IN ('current', 'historical', 'corrected', 'pending')),
-    valid_from TEXT,
-    valid_to TEXT,
+    version INTEGER NOT NULL DEFAULT 1,
+    content TEXT NOT NULL CHECK(length(trim(content)) > 0),
+    kind TEXT NOT NULL CHECK(kind IN ('event','status')),
+    status TEXT NOT NULL DEFAULT 'current' CHECK(status IN ('current','historical','corrected','pending')),
     recorded_at TEXT NOT NULL,
-    temporal_scope TEXT NOT NULL DEFAULT '未知',
-    PRIMARY KEY (id, user_id),
-    UNIQUE (user_id, logical_id, version),
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    UNIQUE(id,user_id), UNIQUE(user_id,logical_id,version),
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_memories_user_status
-    ON memories(user_id, status, valid_from, valid_to);
+CREATE INDEX IF NOT EXISTS idx_memories_user_status ON memories(user_id,status,kind);
 
 CREATE TABLE IF NOT EXISTS memory_sources (
     user_id TEXT NOT NULL,
@@ -190,24 +181,38 @@ CREATE TABLE IF NOT EXISTS memory_search (
         REFERENCES memories(id, user_id) ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS memory_recurrences (
+CREATE TABLE IF NOT EXISTS event_time (
     id TEXT NOT NULL,
     user_id TEXT NOT NULL,
-    memory_id TEXT NOT NULL,
-    frequency TEXT NOT NULL CHECK(frequency IN ('WEEKLY', 'MONTHLY')),
-    interval_value INTEGER NOT NULL DEFAULT 1,
+    memory_id TEXT NOT NULL UNIQUE,
+    frequency TEXT CHECK(frequency IN ('WEEKLY', 'MONTHLY')),
+    interval_value INTEGER NOT NULL DEFAULT 1 CHECK(interval_value >= 1),
     weekdays_json TEXT,
     day_of_month INTEGER,
     start_date TEXT NOT NULL,
     end_date TEXT,
     timezone TEXT NOT NULL DEFAULT 'Asia/Taipei',
+    CHECK (end_date IS NULL OR end_date > start_date),
+    CHECK ((frequency IS NULL AND interval_value=1 AND weekdays_json IS NULL AND day_of_month IS NULL AND end_date IS NULL)
+        OR (frequency IS NOT NULL AND ((frequency='WEEKLY' AND weekdays_json IS NOT NULL AND day_of_month IS NULL)
+        OR (frequency='MONTHLY' AND weekdays_json IS NULL AND day_of_month IS NOT NULL AND day_of_month BETWEEN 1 AND 31)))),
     PRIMARY KEY (id, user_id),
     FOREIGN KEY (memory_id, user_id)
         REFERENCES memories(id, user_id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS idx_recurrences_user_memory
-    ON memory_recurrences(user_id, memory_id);
+CREATE INDEX IF NOT EXISTS idx_event_time_user_memory
+    ON event_time(user_id, memory_id);
+
+CREATE TRIGGER IF NOT EXISTS event_time_kind_insert BEFORE INSERT ON event_time
+WHEN NOT EXISTS(SELECT 1 FROM memories WHERE id=NEW.memory_id AND user_id=NEW.user_id AND kind='event')
+BEGIN SELECT RAISE(ABORT,'event_time requires event memory'); END;
+CREATE TRIGGER IF NOT EXISTS event_time_kind_update BEFORE UPDATE ON event_time
+WHEN NOT EXISTS(SELECT 1 FROM memories WHERE id=NEW.memory_id AND user_id=NEW.user_id AND kind='event')
+BEGIN SELECT RAISE(ABORT,'event_time requires event memory'); END;
+CREATE TRIGGER IF NOT EXISTS event_memory_kind_update BEFORE UPDATE OF kind ON memories
+WHEN NEW.kind!='event' AND EXISTS(SELECT 1 FROM event_time WHERE memory_id=OLD.id)
+BEGIN SELECT RAISE(ABORT,'event_time exists'); END;
 
 CREATE TABLE IF NOT EXISTS extraction_state (
     user_id TEXT NOT NULL,
@@ -279,8 +284,9 @@ CHAT_SCHEMA_SQL = SCHEMA_SQL
 _USER_TABLES = (
     "conversations", "messages", "memories", "memory_sources", "notes",
     "note_claims", "claim_sources", "revisions", "memory_search",
-    "memory_recurrences", "extraction_state", "memory_reviews",
+    "event_time", "extraction_state", "memory_reviews",
     "memory_review_members", "memory_review_resolutions",
+    "diaries", "diary_memories", "diary_messages", "diary_history", "memory_diary_sources",
 )
 
 
@@ -301,10 +307,14 @@ def get_connection(db_path: str | None = None):
 
 
 def _execute_script(conn: sqlite3.Connection, script: str) -> None:
-    for statement in script.split(";"):
-        statement = statement.strip()
-        if statement:
+    statement = ""
+    for line in script.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
             conn.execute(statement)
+            statement = ""
+    if statement.strip():
+        conn.execute(statement)
 
 
 def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
@@ -350,10 +360,18 @@ CREATE TABLE IF NOT EXISTS diary_memories (
  FOREIGN KEY(memory_id,user_id) REFERENCES memories(id,user_id) ON DELETE RESTRICT
 );
 CREATE INDEX IF NOT EXISTS idx_diary_memory ON diary_memories(user_id,memory_id);
+CREATE TABLE IF NOT EXISTS diary_messages (
+ user_id TEXT NOT NULL, diary_id TEXT NOT NULL, message_id TEXT NOT NULL,
+ PRIMARY KEY(user_id,diary_id,message_id),
+ FOREIGN KEY(diary_id,user_id) REFERENCES diaries(diary_id,user_id) ON DELETE CASCADE,
+ FOREIGN KEY(message_id,user_id) REFERENCES messages(id,user_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_diary_message ON diary_messages(user_id,message_id);
 CREATE TABLE IF NOT EXISTS diary_history (
  user_id TEXT NOT NULL, diary_id TEXT NOT NULL, revision INTEGER NOT NULL,
  title TEXT NOT NULL, content TEXT NOT NULL, memory_ids TEXT NOT NULL,
  generator TEXT NOT NULL, generated_at TEXT NOT NULL, archived_at TEXT NOT NULL,
+ message_ids TEXT NOT NULL DEFAULT '[]',
  PRIMARY KEY(user_id,diary_id,revision),
  FOREIGN KEY(diary_id,user_id) REFERENCES diaries(diary_id,user_id) ON DELETE CASCADE
 );
@@ -385,9 +403,13 @@ CREATE TABLE IF NOT EXISTS memory_review_resolutions (
 def init_db(db_path: str | None = None, *, schema: str | None = None) -> None:
     """初始化單一 DB。先 users，再 sessions，再建立所有 user_id 業務資料表。"""
     with get_connection(db_path) as conn:
+        if _table_exists(conn,"memories") and "content" not in _columns(conn,"memories"):
+            raise ValueError("本版不支援舊資料庫，請使用新資料庫。")
         _execute_script(conn, AUTH_SCHEMA_SQL)
         _execute_script(conn, SCHEMA_SQL)
         _execute_script(conn, DIARY_SCHEMA_SQL)
+        if "message_ids" not in {row["name"] for row in conn.execute("PRAGMA table_info(diary_history)")}:
+            conn.execute("ALTER TABLE diary_history ADD COLUMN message_ids TEXT NOT NULL DEFAULT '[]'")
         _execute_script(conn, MEMORY_CONFLICT_SCHEMA_SQL)
 
 # ---------------------------------------------------------------------
@@ -452,13 +474,8 @@ def compute_text_hash(search_text: str) -> str:
     return "sha256_" + hashlib.sha256(search_text.encode("utf-8")).hexdigest()[:16]
 
 
-def build_search_text(mem: dict[str, Any]) -> str:
-    return (
-        f"人物：{mem['subject_id']}；事件：{mem['event_id']}；"
-        f"關係：{mem['relation']}；值：{mem['value']}；"
-        f"語氣：{mem.get('modality', '已確定')}"
-    )
-
+def build_search_text(mem):
+    return mem['content']
 
 def export_snapshot(
     db_path: str | None, user_id: str
@@ -570,36 +587,35 @@ def db_save_chat_turn(db_path: str | None, user_id: str, session_id: str,
 
 
 
-def _store_recurrence(conn, user_id: str, memory_id: str, rule: dict | None) -> None:
-    if rule:
-        conn.execute(
-            """INSERT INTO memory_recurrences (id,user_id,memory_id,frequency,interval_value,weekdays_json,
-                day_of_month,start_date,end_date) VALUES (?,?,?,?,?,?,?,?,?)""",
-            (uuid.uuid4().hex, user_id, memory_id, rule["frequency"], rule.get("interval_value", 1),
-             json.dumps(rule["weekdays"]) if "weekdays" in rule else None, rule.get("day_of_month"),
-             rule["start_date"], rule.get("end_date")))
+def _store_event_time(conn,user_id,memory_id,rule):
+    if rule is not None:
+        conn.execute("""INSERT INTO event_time(id,user_id,memory_id,frequency,interval_value,weekdays_json,day_of_month,start_date,end_date,timezone) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (uuid.uuid4().hex,user_id,memory_id,rule['frequency'],rule['interval_value'],json.dumps(rule['weekdays_json']) if rule['weekdays_json'] is not None else None,rule['day_of_month'],rule['start_date'],rule['end_date'],rule['timezone']))
 
+def memory_row(conn,row):
+    if row is None: return None
+    m=dict(row)
+    r=conn.execute('SELECT * FROM event_time WHERE user_id=? AND memory_id=?',(m['user_id'],m['id'])).fetchone()
+    if r:
+        rule={k:r[k] for k in ('frequency','interval_value','weekdays_json','day_of_month','start_date','end_date','timezone')}
+        if rule['weekdays_json'] is not None: rule['weekdays_json']=json.loads(rule['weekdays_json'])
+        m['event_time']=rule
+    else: m['event_time']=None
+    return m
 
 def _insert_memory(conn, user_id: str, memory: dict, search_record: dict, sources) -> None:
     """呼叫端先驗證所有權並開啟交易，記憶、索引及來源一併保存。"""
-    conn.execute(
-        """INSERT INTO memories (
-           id, user_id, logical_id, version, topic_id, subject_id,
-           event_id, relation, value, modality, status, valid_from,
-           valid_to, recorded_at, temporal_scope
-           ) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, 'current', ?, NULL, ?, ?)""",
-        (memory["id"], user_id, memory["logical_id"], memory["topic_id"],
-         memory["subject_id"], memory["event_id"], memory["relation"],
-         memory["value"], memory["modality"], memory["valid_from"],
-         memory["recorded_at"], memory.get("temporal_scope", "未知")),
-    )
+    from .memory.event_time import validate_fields
+    fields=validate_fields({k:memory[k] for k in ('content','kind','event_time') if k in memory})
+    conn.execute("INSERT INTO memories(id,user_id,logical_id,version,content,kind,status,recorded_at) VALUES (?,?,?,?,?,?,?,?)",
+        (memory['id'],user_id,memory['logical_id'],memory.get('version',1),fields['content'],fields['kind'],memory.get('status','current'),memory['recorded_at']))
     for src in sources or []:
         conn.execute(
             "INSERT OR IGNORE INTO memory_sources (user_id, memory_id, message_id, quote) "
             "VALUES (?, ?, ?, ?)",
             (user_id, memory["id"], src["message_id"], src.get("quote")),
         )
-    _store_recurrence(conn, user_id, memory["id"], memory.get("recurrence"))
+    _store_event_time(conn, user_id, memory["id"], fields["event_time"])
     conn.execute(
         """INSERT INTO memory_search (user_id, memory_id, search_text, text_hash, tokens_json,
            vector_json, embedding_model, dimension, prep_version)
@@ -629,7 +645,7 @@ def db_store_memory(db_path: str | None, user_id: str, memory: dict,
                 _close_review(conn, user_id, *review_resolution, memory_id=memory["id"])
             conn.commit()
             return {**memory, "user_id": user_id, "version": 1,
-                    "status": "current", "valid_to": None}
+                    "status": "current"}
         except Exception:
             conn.rollback()
             raise
@@ -647,13 +663,13 @@ def db_fetch_memory_search_rows(db_path: str | None, user_id: str):
                WHERE m.user_id = ? AND u.is_active = 1 AND m.status != 'pending'""",
             (user_id,),
         ).fetchall()
-        return [dict(row) for row in rows]
+        return [memory_row(conn,row) for row in rows]
 
 
 def db_fetch_recurrences(db_path: str | None, user_id: str, memory_id: str):
     with get_connection(db_path) as conn:
         rows = conn.execute(
-            """SELECT r.* FROM memory_recurrences AS r
+            """SELECT r.* FROM event_time AS r
                INNER JOIN users AS u ON u.id = r.user_id
                WHERE r.user_id = ? AND r.memory_id = ? AND u.is_active = 1""",
             (user_id, memory_id),
@@ -661,100 +677,8 @@ def db_fetch_recurrences(db_path: str | None, user_id: str, memory_id: str):
         return [dict(row) for row in rows]
 
 
-def db_import_case_rows(db_path: str | None, user_id: str, case_data: dict,
-                        search_records: dict[str, dict]):
-    init_db(db_path)
-    with get_connection(db_path) as conn:
-        try:
-            conn.execute("BEGIN IMMEDIATE")
-            for table in (
-                "claim_sources", "note_claims", "notes", "memory_recurrences",
-                "memory_search", "memory_sources", "memories", "messages",
-                "conversations", "revisions",
-            ):
-                conn.execute(f'DELETE FROM "{table}" WHERE user_id = ?', (user_id,))
-
-            for c in case_data.get("conversations", []):
-                conn.execute(
-                    "INSERT INTO conversations (id, user_id, started_at) VALUES (?, ?, ?)",
-                    (f"{user_id}:{c['id']}", user_id, c["started_at"]),
-                )
-
-            for msg in case_data.get("messages", []):
-                conn.execute(
-                    """INSERT INTO messages
-                       (id, user_id, session_id, role, text, sent_at)
-                       VALUES (?, ?, ?, ?, ?, ?)""",
-                    (msg["id"], user_id, f"{user_id}:{msg['session_id']}",
-                     msg["role"], msg["text"], msg["sent_at"]),
-                )
-
-            for mem in case_data.get("memories", []):
-                conn.execute(
-                    """INSERT INTO memories (
-                       id, user_id, logical_id, version, topic_id, subject_id,
-                       event_id, relation, value, modality, status, valid_from,
-                       valid_to, recorded_at
-                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (mem["id"], user_id, mem["logical_id"], mem["version"],
-                     mem["topic_id"], mem["subject_id"], mem["event_id"],
-                     mem["relation"], mem["value"], mem.get("modality", "已確定"),
-                     mem.get("status", "current"), mem.get("valid_from"),
-                     mem.get("valid_to"), mem["recorded_at"]),
-                )
-                sr = search_records[mem["id"]]
-                conn.execute(
-                    """INSERT INTO memory_search (
-                       user_id, memory_id, search_text, text_hash, tokens_json,
-                       vector_json, embedding_model, dimension, prep_version
-                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (user_id, mem["id"], sr["search_text"], sr["text_hash"],
-                     sr["tokens_json"], sr["vector_json"], sr["embedding_model"],
-                     sr["dimension"], sr["prep_version"]),
-                )
-
-            for row in case_data.get("memory_sources", []):
-                conn.execute(
-                    "INSERT INTO memory_sources (user_id, memory_id, message_id) VALUES (?, ?, ?)",
-                    (user_id, row["memory_id"], row["message_id"]),
-                )
-            for note in case_data.get("notes", []):
-                conn.execute(
-                    """INSERT INTO notes
-                       (note_id, user_id, topic_id, title, event_date)
-                       VALUES (?, ?, ?, ?, ?)""",
-                    (note["note_id"], user_id, note["topic_id"], note["title"],
-                     note.get("event_date", "2026-04-10")),
-                )
-            for claim in case_data.get("note_claims", []):
-                conn.execute(
-                    """INSERT INTO note_claims
-                       (claim_id, user_id, note_id, paragraph_no, sentence_no, sentence, version)
-                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
-                    (claim["claim_id"], user_id, claim["note_id"], claim["paragraph_no"],
-                     claim["sentence_no"], claim["sentence"], claim.get("version", 1)),
-                )
-            for ref in case_data.get("claim_refs", []):
-                conn.execute(
-                    "INSERT INTO claim_sources (user_id, claim_id, memory_id) VALUES (?, ?, ?)",
-                    (user_id, ref["claim_id"], ref["memory_id"]),
-                )
-            for rec in case_data.get("memory_recurrences", []):
-                conn.execute(
-                    """INSERT INTO memory_recurrences (
-                       id, user_id, memory_id, frequency, interval_value, weekdays_json,
-                       day_of_month, start_date, end_date, timezone
-                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (rec["id"], user_id, rec["memory_id"], rec["frequency"],
-                     rec.get("interval_value", 1), rec.get("weekdays_json"),
-                     rec.get("day_of_month"), rec["start_date"], rec.get("end_date"),
-                     rec.get("timezone", "Asia/Taipei")),
-                )
-            conn.commit()
-        except Exception:
-            conn.rollback()
-            raise
-
+def db_import_case_rows(*args,**kwargs):
+    raise ValueError('舊版記憶結構介面已停用；請使用 MemoryService。')
 
 def db_get_correction_context(db_path: str | None, user_id: str, claim_id: str,
                               target_memory_id: str | None = None):
@@ -813,234 +737,8 @@ class VersionConflict(ValueError):
     pass
 
 
-def db_commit_correction(
-    db_path: str | None, user_id: str, draft: dict, request_id: str,
-    search_data: dict, now_str: str, simulate_failure_step: str | None = None
-):
-    if draft.get("user_id") != user_id:
-        raise ValueError("找不到預覽草稿。")
-    with get_connection(db_path) as conn:
-        try:
-            conn.execute("BEGIN IMMEDIATE")
-            already_done = conn.execute(
-                """SELECT r.* FROM revisions AS r
-                   INNER JOIN users AS u ON u.id = r.user_id
-                   WHERE r.user_id = ? AND r.request_id = ? AND u.is_active = 1""",
-                (user_id, request_id),
-            ).fetchone()
-            if already_done:
-                return {
-                    "status": "idempotent_replay",
-                    "request_id": request_id,
-                    "message": "此 request_id 已完成提交，直接返回原結果（未重複寫入）",
-                    "revision": dict(already_done),
-                }
-            cur_mem = conn.execute(
-                """SELECT m.* FROM memories AS m
-                   INNER JOIN users AS u ON u.id = m.user_id
-                   WHERE m.user_id = ? AND m.id = ? AND u.is_active = 1""",
-                (user_id, draft["target"]["memory_id"]),
-            ).fetchone()
-            expected = draft["target"]
-            if (not cur_mem or cur_mem["version"] != expected["expected_version"]
-                    or cur_mem["status"] != expected.get("expected_status", "current")
-                    or cur_mem["value"] != draft["before"]["value"]):
-                raise VersionConflict("目標記憶已改變，請重新產生預覽。")
-            if draft.get("check_all_refs"):
-                actual = {(r["claim_id"], r["version"]) for r in conn.execute(
-                    """SELECT nc.claim_id, nc.version FROM note_claims nc JOIN claim_sources cs
-                       ON cs.user_id=nc.user_id AND cs.claim_id=nc.claim_id
-                       WHERE cs.user_id=? AND cs.memory_id=?""", (user_id, cur_mem["id"]))}
-                reviewed = {(c["claim_id"], c["expected_version"]) for c in draft["claims"]}
-                if actual != reviewed:
-                    raise VersionConflict("引用的筆記已改變，請重新產生預覽。")
-
-            last_conv = conn.execute(
-                """SELECT c.id FROM conversations AS c
-                   INNER JOIN users AS u ON u.id = c.user_id
-                   WHERE c.user_id = ? AND u.is_active = 1
-                   ORDER BY c.started_at DESC LIMIT 1""",
-                (user_id,),
-            ).fetchone()
-            session_id = last_conv["id"] if last_conv else f"{user_id}:S01"
-            conn.execute(
-                "INSERT OR IGNORE INTO conversations (id, user_id, started_at) VALUES (?, ?, ?)",
-                (session_id, user_id, now_str),
-            )
-            correction_message_id = "U_CORR_" + uuid.uuid4().hex
-            conn.execute(
-                """INSERT INTO messages
-                   (id, user_id, session_id, role, text, sent_at)
-                   VALUES (?, ?, ?, 'user', ?, ?)""",
-                (correction_message_id, user_id, session_id, draft["correction_text"], now_str),
-            )
-
-            operation = draft["operation"]
-            if operation == "successor":
-                draft = {**draft, "after": {**draft["after"], "valid_from": successor_start(
-                    draft["after"]["valid_from"], cur_mem["valid_from"], observed=now_str)}}
-            if draft.get("persistent"):
-                pending = conn.execute(
-                    "SELECT 1 FROM correction_drafts WHERE user_id=? AND preview_id=?",
-                    (user_id, draft["preview_id"]),
-                ).fetchone()
-                if not pending:
-                    raise VersionConflict("草稿已取消或更新。")
-            saved_notes = set()
-            for claim in draft["claims"]:
-                if claim["decision"] == "rewrite" and claim["note_id"] not in saved_notes:
-                    _archive_note(conn, user_id, claim["note_id"])
-                    saved_notes.add(claim["note_id"])
-            new_memory_id = cur_mem["id"]
-            if operation == "reword":
-                pass
-            elif operation == "direct_overwrite_B":
-                conn.execute(
-                    """UPDATE memories SET subject_id = ?, value = ?, valid_from = ?, recorded_at = ?
-                       WHERE id = ? AND user_id = ?""",
-                    (draft["after"]["subject_id"], draft["after"]["value"],
-                     draft["after"]["valid_from"], now_str, cur_mem["id"], user_id),
-                )
-                conn.execute(
-                    """UPDATE memory_search
-                       SET search_text = ?, text_hash = ?, tokens_json = ?, vector_json = ?,
-                           embedding_model = ?, dimension = ?, prep_version = ?
-                       WHERE memory_id = ? AND user_id = ?""",
-                    (search_data["search_text"], search_data["text_hash"],
-                     search_data["tokens_json"], search_data["vector_json"],
-                     search_data["embedding_model"], search_data["dimension"],
-                     search_data.get("prep_version", "legacy"), cur_mem["id"], user_id),
-                )
-                conn.execute(
-                    """INSERT OR IGNORE INTO memory_sources
-                       (user_id, memory_id, message_id) VALUES (?, ?, ?)""",
-                    (user_id, cur_mem["id"], correction_message_id),
-                )
-            else:
-                if operation == "correct":
-                    conn.execute(
-                        "UPDATE memories SET status = 'corrected' WHERE id = ? AND user_id = ?",
-                        (cur_mem["id"], user_id),
-                    )
-                elif operation == "successor":
-                    conn.execute(
-                        """UPDATE memories SET status = 'historical', valid_to = ?
-                           WHERE id = ? AND user_id = ?""",
-                        (draft["after"]["valid_from"], cur_mem["id"], user_id),
-                    )
-
-                next_version = int(cur_mem["version"]) + 1
-                prefix = cur_mem["id"].split("_v")[0]
-                new_memory_id = f"{prefix}_v{next_version}"
-                conn.execute(
-                    """INSERT INTO memories (
-                       id, user_id, logical_id, version, topic_id, subject_id, event_id,
-                       relation, value, modality, status, valid_from, valid_to, recorded_at, temporal_scope
-                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'current', ?, NULL, ?, ?)""",
-                    (new_memory_id, user_id, cur_mem["logical_id"], next_version,
-                     cur_mem["topic_id"], draft["after"]["subject_id"], cur_mem["event_id"],
-                     draft["after"]["relation"], draft["after"]["value"],
-                     draft["after"]["modality"], draft["after"]["valid_from"], now_str, cur_mem["temporal_scope"]),
-                )
-                if simulate_failure_step == "after_memory_insert":
-                    raise RuntimeError("SIMULATED_FAILURE: 記憶寫入後模擬中斷，測試交易回滾")
-                conn.execute(
-                    """INSERT INTO memory_search (
-                       user_id, memory_id, search_text, text_hash, tokens_json, vector_json,
-                       embedding_model, dimension, prep_version
-                       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (user_id, new_memory_id, search_data["search_text"],
-                     search_data["text_hash"], search_data["tokens_json"],
-                     search_data["vector_json"],
-                     search_data.get("embedding_model", "mock-8d"), search_data["dimension"],
-                     search_data.get("prep_version", "legacy")),
-                )
-                conn.execute(
-                    "INSERT INTO memory_sources (user_id, memory_id, message_id) VALUES (?, ?, ?)",
-                    (user_id, new_memory_id, correction_message_id),
-                )
-                if draft.get("recurrence"):
-                    _store_recurrence(conn, user_id, new_memory_id, draft["recurrence"])
-                elif not draft.get("stop_recurrence"):
-                    # 地點或措辭更正不應改變原週期的起算點。
-                    rules = conn.execute(
-                        "SELECT * FROM memory_recurrences WHERE user_id=? AND memory_id=?",
-                        (user_id, cur_mem["id"])).fetchall()
-                    for rule in rules:
-                        copy_rule = dict(rule)
-                        if rule["weekdays_json"]:
-                            copy_rule["weekdays"] = json.loads(rule["weekdays_json"])
-                        _store_recurrence(conn, user_id, new_memory_id, copy_rule)
-
-            if operation != "reword":
-                for source_id in draft.get("research_source_ids", []):
-                    inserted = conn.execute(
-                        """INSERT OR IGNORE INTO memory_sources (user_id,memory_id,message_id)
-                           SELECT user_id,?,id FROM messages WHERE user_id=? AND id=? AND role='user'""",
-                        (new_memory_id, user_id, source_id),
-                    )
-                    if inserted.rowcount == 0 and not conn.execute(
-                        "SELECT 1 FROM memory_sources WHERE user_id=? AND memory_id=? AND message_id=?",
-                        (user_id, new_memory_id, source_id),
-                    ).fetchone():
-                        raise ValueError("修正計畫的原始來源不存在。")
-
-            if simulate_failure_step == "before_claims_update":
-                raise RuntimeError("SIMULATED_FAILURE: 搜尋列寫入後、筆記更新前模擬例外")
-            updated_count = 0
-            for claim in draft["claims"]:
-                rewrite = claim["decision"] == "rewrite"
-                relink = (
-                    new_memory_id != cur_mem["id"]
-                    and (claim.get("reference") == "updated" or (rewrite and "reference" not in claim))
-                )
-                if not (rewrite or relink):
-                    continue
-                if claim["note_id"] not in saved_notes:
-                    _archive_note(conn, user_id, claim["note_id"])
-                    saved_notes.add(claim["note_id"])
-                changed = conn.execute(
-                    """UPDATE note_claims SET sentence = COALESCE(?, sentence), version = version + 1
-                       WHERE claim_id = ? AND version = ? AND user_id = ?""",
-                    (claim["after_sentence"] if rewrite else None, claim["claim_id"],
-                     claim["expected_version"], user_id),
-                )
-                if changed.rowcount != 1:
-                    raise VersionConflict("筆記句子已改變，請重新產生預覽。")
-                conn.execute("UPDATE notes SET revision=revision+1 WHERE user_id=? AND note_id=?",
-                             (user_id, claim["note_id"]))
-                updated_count += 1
-                if relink:
-                    conn.execute(
-                        """UPDATE claim_sources SET memory_id = ?
-                           WHERE claim_id = ? AND memory_id = ? AND user_id = ?""",
-                        (new_memory_id, claim["claim_id"], cur_mem["id"], user_id),
-                    )
-
-            conn.execute(
-                """INSERT INTO revisions
-                   (user_id, request_id, before_json, after_json, reason, recorded_at)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
-                (user_id, request_id, json.dumps(draft["before"], ensure_ascii=False),
-                 json.dumps({**draft["after"], "new_memory_id": new_memory_id,
-                             "preview_id": draft["preview_id"],
-                             "method": draft["method"]}, ensure_ascii=False),
-                 draft["reason"], now_str),
-            )
-            if draft.get("persistent"):
-                conn.execute("DELETE FROM correction_drafts WHERE user_id=? AND preview_id=?",
-                             (user_id, draft["preview_id"]))
-            conn.commit()
-            return {
-                "status": "committed",
-                "request_id": request_id,
-                "new_memory_id": new_memory_id,
-                "updated_claims_count": updated_count,
-            }
-        except Exception:
-            conn.rollback()
-            raise
-
+def db_commit_correction(*args,**kwargs):
+    raise ValueError('舊版記憶結構介面已停用；請使用 MemoryService。')
 
 def db_user_exists(db_path: str | None, user_id: str) -> bool:
     with get_connection(db_path) as conn:
@@ -1155,26 +853,15 @@ def db_record_extraction_failures(db_path, user_id, message_ids):
         )
 
 
-def db_find_current_memories(db_path: str | None, user_id: str, subject_id: str,
-                             event_id: str, relation: str):
-    with get_connection(db_path) as conn:
-        rows = conn.execute(
-            """SELECT m.* FROM memories AS m
-               INNER JOIN users AS u ON u.id = m.user_id
-               WHERE m.user_id = ? AND u.is_active = 1 AND m.status = 'current'
-                 AND m.subject_id = ? AND m.event_id = ? AND m.relation = ?
-               ORDER BY m.recorded_at""",
-            (user_id, subject_id, event_id, relation),
-        ).fetchall()
-        return [dict(r) for r in rows]
-
+def db_find_current_memories(*args,**kwargs):
+    raise ValueError('舊版記憶結構介面已停用；請使用 MemoryService。')
 
 def db_get_memory(db_path: str | None, user_id: str, memory_id: str):
     with get_connection(db_path) as conn:
         row = conn.execute(
             "SELECT * FROM memories WHERE user_id = ? AND id = ?", (user_id, memory_id)
         ).fetchone()
-        return dict(row) if row else None
+        return memory_row(conn,row)
 
 
 def db_list_memories(db_path: str | None, user_id: str) -> list[dict]:
@@ -1188,7 +875,7 @@ def db_list_memories(db_path: str | None, user_id: str) -> list[dict]:
                ORDER BY m.recorded_at DESC, m.logical_id, m.version DESC""",
             (user_id,),
         ).fetchall()
-        memories = [dict(row) for row in rows]
+        memories = [memory_row(conn,row) for row in rows]
         if not memories:
             return []
         sources = conn.execute(
@@ -1307,116 +994,11 @@ def _close_review(conn, user_id: str, review_id: str, status: str, resolved_at: 
                      (user_id, claim["note_id"]))
 
 
-def _sync_review_claims(conn, user_id: str, old, new: dict, mode: str) -> None:
-    """只安全改寫可定位的生成敘述。複合句可從原頁提出模型修正。"""
-    rows = conn.execute(
-        """SELECT nc.*, n.event_date,
-                 (SELECT COUNT(*) FROM claim_sources s WHERE s.claim_id=nc.claim_id
-                  AND s.user_id=nc.user_id AND s.memory_id IS NOT NULL) AS memory_count
-           FROM note_claims nc JOIN claim_sources cs ON cs.claim_id=nc.claim_id AND cs.user_id=nc.user_id
-           JOIN notes n ON n.note_id=nc.note_id AND n.user_id=nc.user_id
-           WHERE nc.user_id=? AND cs.memory_id=? AND nc.origin='generated'""", (user_id, old["id"])).fetchall()
-    for claim in rows:
-        note_id = claim["note_id"]
-        if mode == "successor" and note_id.startswith("TOPIC_") and local_instant(new["valid_from"]) > reference_time():
-            continue
-        if (mode == "successor" and note_id.startswith("DIARY_") and claim["event_date"]
-                and claim["event_date"] < new["valid_from"][:10]):
-            continue
-        sentence = claim["sentence"]
-        if old["subject_id"] == new["subject_id"] and old["value"] and sentence.count(old["value"]) == 1:
-            rewritten = sentence.replace(old["value"], new["value"], 1)
-        elif claim["memory_count"] == 1:
-            who = "我" if new["subject_id"] == "使用者" else new["subject_id"]
-            modality = "" if new["modality"] == "已確定" else f"（{new['modality']}）"
-            rewritten = f"{who}的{new['relation']}是{new['value']}{modality}。"
-        else:
-            continue
-        _archive_note(conn, user_id, note_id)
-        conn.execute("UPDATE note_claims SET sentence=?,version=version+1 WHERE user_id=? AND claim_id=?",
-                     (rewritten, user_id, claim["claim_id"]))
-        conn.execute("UPDATE claim_sources SET memory_id=? WHERE user_id=? AND claim_id=? AND memory_id=?",
-                     (new["id"], user_id, claim["claim_id"], old["id"]))
-        conn.execute("UPDATE notes SET revision=revision+1 WHERE user_id=? AND note_id=?", (user_id, note_id))
+def _sync_review_claims(*args,**kwargs):
+    raise ValueError('舊句子層級修正已停用。')
 
-
-def db_replace_memory_version(db_path: str | None, user_id: str, old_memory_id: str,
-                              new_memory: dict, search_record: dict,
-                              sources: list[dict] | None = None, mode: str = "successor", *,
-                              review_resolution: tuple | None = None) -> dict:
-    """單一交易：新增同 logical_id 的下一個版本。
-
-    mode="successor"（狀態改變）：舊版改為 historical 並設 valid_to，新版從 new_memory["valid_from"] 起生效。
-    mode="correct"（理解錯誤）：舊版標為 corrected（檢索排除），新版沿用舊版的 valid_from，
-        因為更正的是「當時就理解錯了」，不是之後才改變。
-    """
-    if mode not in ("successor", "correct"):
-        raise ValueError("不支援的更新類型。")
-    init_db(db_path)
-    with get_connection(db_path) as conn:
-        try:
-            conn.execute("BEGIN IMMEDIATE")
-            old = conn.execute(
-                """SELECT m.* FROM memories AS m
-                   INNER JOIN users AS u ON u.id = m.user_id
-                   WHERE m.user_id = ? AND m.id = ? AND m.status = 'current' AND u.is_active = 1""",
-                (user_id, old_memory_id),
-            ).fetchone()
-            if not old:
-                raise ValueError("找不到可更新的目前有效記憶。")
-            version = old["version"] + 1
-            if mode == "correct":
-                new_memory = {**new_memory, "valid_from": old["valid_from"] or new_memory["valid_from"]}
-                conn.execute(
-                    "UPDATE memories SET status = 'corrected' WHERE user_id = ? AND id = ?",
-                    (user_id, old_memory_id),
-                )
-            else:
-                source_time = new_memory.get("effective_observed_at") or new_memory["recorded_at"]
-                new_memory = {**new_memory, "valid_from": successor_start(
-                    new_memory["valid_from"], old["valid_from"], observed=source_time)}
-                conn.execute(
-                    "UPDATE memories SET status = 'historical', valid_to = ? WHERE user_id = ? AND id = ?",
-                    (new_memory["valid_from"], user_id, old_memory_id),
-                )
-            conn.execute(
-                """INSERT INTO memories (
-                   id, user_id, logical_id, version, topic_id, subject_id,
-                   event_id, relation, value, modality, status, valid_from,
-                   valid_to, recorded_at, temporal_scope
-                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'current', ?, NULL, ?, ?)""",
-                (new_memory["id"], user_id, old["logical_id"], version, new_memory["topic_id"],
-                 new_memory["subject_id"], new_memory["event_id"], new_memory["relation"],
-                 new_memory["value"], new_memory["modality"], new_memory["valid_from"],
-                 new_memory["recorded_at"], new_memory.get("temporal_scope", "未知")),
-            )
-            conn.execute(
-                """INSERT INTO memory_search (
-                   user_id, memory_id, search_text, text_hash, tokens_json,
-                   vector_json, embedding_model, dimension, prep_version
-                   ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (user_id, new_memory["id"], search_record["search_text"],
-                 search_record["text_hash"], search_record["tokens_json"],
-                 search_record["vector_json"], search_record["embedding_model"],
-                 search_record["dimension"], search_record["prep_version"]),
-            )
-            for src in sources or []:
-                conn.execute(
-                    "INSERT OR IGNORE INTO memory_sources (user_id, memory_id, message_id, quote) "
-                    "VALUES (?, ?, ?, ?)",
-                    (user_id, new_memory["id"], src["message_id"], src.get("quote")),
-                )
-            _store_recurrence(conn, user_id, new_memory["id"], new_memory.get("recurrence"))
-            if review_resolution:
-                _sync_review_claims(conn, user_id, old, new_memory, mode)
-                _close_review(conn, user_id, *review_resolution, memory_id=new_memory["id"])
-            conn.commit()
-            return {**new_memory, "user_id": user_id, "logical_id": old["logical_id"],
-                    "version": version, "status": "current", "valid_to": None}
-        except Exception:
-            conn.rollback()
-            raise
-
+def db_replace_memory_version(*args,**kwargs):
+    raise ValueError('舊版記憶結構介面已停用；請使用 MemoryService。')
 
 def db_memories_needing_embedding(db_path: str | None, user_id: str | None, model_name: str):
     """embedding_model 與目前設定不同（或補算失敗標為 none）的記憶，供重新建立向量。"""
@@ -1444,30 +1026,17 @@ def db_update_memory_embedding(db_path: str | None, user_id: str, memory_id: str
 # 日記：沿用 notes / note_claims，所有來源統一存於 claim_sources
 # ---------------------------------------------------------------------
 
-def db_day_memories(db_path: str | None, user_id: str, day: str):
-    """valid_from 落在該日（沒有 valid_from 則用 recorded_at 日期）且未被『理解錯誤』更正的記憶。"""
-    with get_connection(db_path) as conn:
-        rows = conn.execute(
-            """SELECT m.* FROM memories AS m
-               INNER JOIN users AS u ON u.id = m.user_id
-               WHERE m.user_id = ? AND u.is_active = 1 AND m.status IN ('current','historical')
-               ORDER BY m.recorded_at, m.id""",
-            (user_id,),
-        ).fetchall()
-        out = [dict(r) for r in rows
-               if local_instant(r["valid_from"] or r["recorded_at"]).date().isoformat() == day]
-        if out:
-            src_rows = conn.execute(
-                "SELECT memory_id, message_id, quote FROM memory_sources WHERE user_id = ? ORDER BY rowid",
-                (user_id,),
-            ).fetchall()
-            by_mem: dict[str, list[dict]] = {}
-            for s in src_rows:
-                by_mem.setdefault(s["memory_id"], []).append({"message_id": s["message_id"], "quote": s["quote"]})
-            for m in out:
-                m["sources"] = by_mem.get(m["id"], [])
-        return out
+def day_memories_tx(conn,user_id,day):
+    from .memory.event_time import matches_day
+    rows=[memory_row(conn,r) for r in conn.execute("SELECT m.* FROM memories m JOIN users u ON u.id=m.user_id WHERE m.user_id=? AND u.is_active=1 AND m.status='current' AND m.kind='event' ORDER BY m.recorded_at,m.id",(user_id,))]
+    return [m for m in rows if matches_day(m['event_time'],day)]
 
+def db_day_memories(db_path,user_id,day):
+    with get_connection(db_path) as conn:
+        out=day_memories_tx(conn,user_id,day)
+        for m in out:
+            m['sources']=[dict(r) for r in conn.execute('SELECT message_id,quote FROM memory_sources WHERE user_id=? AND memory_id=?',(user_id,m['id']))]
+        return out
 
 def db_user_messages_by_date_prefix(db_path: str | None, user_id: str, prefixes: list[str]):
     """sent_at 前 10 碼落在 prefixes 的使用者訊息（呼叫端再依時區精確篩選）。"""
@@ -1503,7 +1072,7 @@ def db_get_memories_by_ids(db_path: str | None, user_id: str, ids: list[str]):
         rows = conn.execute(
             f"SELECT * FROM memories WHERE user_id = ? AND id IN ({marks})", (user_id, *ids)
         ).fetchall()
-        return [dict(r) for r in rows]
+        return [memory_row(conn,r) for r in rows]
 
 
 def db_get_messages_by_ids(db_path: str | None, user_id: str, ids: list[str]):
@@ -1563,41 +1132,8 @@ def db_diary_failure(db_path, user_id, entry_date, source_hash, *, failed=None):
             ).fetchone())
 
 
-def db_reconcile_diary_sources(db_path, user_id, stored, memories, source_hash, known):
-    """延後擷取只補能逐字證明的引用，保留手寫與歷史；與修正預覽共用版本鎖。"""
-    note_id = stored["note"]["note_id"]
-    with get_connection(db_path) as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        note = conn.execute("SELECT revision FROM notes WHERE user_id=? AND note_id=?", (user_id, note_id)).fetchone()
-        if not note or note["revision"] != stored["entry"]["revision"]:
-            raise VersionConflict("日記已改變，請重新載入。")
-        changed = False
-        for claim in stored["claims"]:
-            if claim["origin"] == "manual":
-                continue
-            for memory in memories:
-                if memory["id"] in claim["memory_ids"]:
-                    continue
-                live = conn.execute("SELECT status FROM memories WHERE user_id=? AND id=?", (user_id, memory["id"])).fetchone()
-                if not live or live["status"] == "corrected":
-                    raise VersionConflict("記憶已改變，請重新整理。")
-                safe = any(s["message_id"] in claim["message_ids"] and s["quote"]
-                           and s["quote"] in claim["sentence"] and memory["value"] in s["quote"]
-                           and (memory["subject_id"] in s["quote"] or
-                                memory["subject_id"] == "使用者" and s["quote"].startswith("我"))
-                           for s in memory["sources"])
-                if safe:
-                    if not changed:
-                        _archive_note(conn, user_id, note_id)
-                    conn.execute("INSERT OR IGNORE INTO claim_sources(user_id,claim_id,memory_id) VALUES (?,?,?)",
-                                 (user_id, claim["claim_id"], memory["id"]))
-                    conn.execute("UPDATE note_claims SET version=version+1 WHERE user_id=? AND claim_id=?",
-                                 (user_id, claim["claim_id"]))
-                    changed = True
-        conn.execute("UPDATE notes SET revision=revision+?,source_hash=COALESCE(?,source_hash),source_manifest=? WHERE user_id=? AND note_id=?",
-                     (int(changed), source_hash, json.dumps(sorted(known) +
-                      [row for row in json.loads(stored["entry"]["source_manifest"]) if len(row)>2]), user_id, note_id))
-
+def db_reconcile_diary_sources(*args,**kwargs):
+    raise ValueError('舊版記憶結構介面已停用；請使用 MemoryService。')
 
 def db_list_diary_entries(db_path: str | None, user_id: str):
     with get_connection(db_path) as conn:
@@ -1609,23 +1145,8 @@ def db_list_diary_entries(db_path: str | None, user_id: str):
         return [dict(r) for r in rows]
 
 
-def db_related_diaries(db_path, user_id, entry_date):
-    with get_connection(db_path) as conn:
-        return [dict(row) for row in conn.execute(
-            """WITH events AS (
-                   SELECT DISTINCT m.event_id FROM note_claims nc
-                   JOIN claim_sources cs USING (user_id,claim_id)
-                   JOIN memories m ON m.user_id=cs.user_id AND m.id=cs.memory_id
-                   WHERE nc.user_id=? AND nc.note_id=? AND m.event_id!='GENERAL'
-               )
-               SELECT DISTINCT n.title,n.event_date AS date FROM notes n
-               JOIN note_claims nc USING (user_id,note_id)
-               JOIN claim_sources cs USING (user_id,claim_id)
-               JOIN memories m ON m.user_id=cs.user_id AND m.id=cs.memory_id
-               WHERE n.user_id=? AND n.topic_id='DIARY' AND n.event_date!=?
-                 AND m.event_id IN (SELECT event_id FROM events)
-               ORDER BY n.event_date DESC LIMIT 5""", (user_id, f"DIARY_{entry_date}", user_id, entry_date))]
-
+def db_related_diaries(*args,**kwargs):
+    raise ValueError('舊版記憶結構介面已停用；請使用 MemoryService。')
 
 def _archive_note(conn, user_id: str, note_id: str) -> None:
     note = conn.execute("SELECT title, revision FROM notes WHERE user_id=? AND note_id=?",
@@ -1732,175 +1253,12 @@ def db_cancel_draft(db_path: str, user_id: str, claim_id: str) -> None:
         conn.execute("DELETE FROM correction_drafts WHERE user_id=? AND claim_id=?", (user_id, claim_id))
 
 
-def db_topic_claims(db_path: str, user_id: str, *, materialize: bool = False) -> list[dict]:
-    """用相同 note_claims 保存個人紀錄的可修正句子，依記憶主題與人物閱讀。"""
-    with get_connection(db_path) as conn:
-        if materialize:
-            conn.execute("BEGIN IMMEDIATE")
-        point = reference_time()
-        rows = conn.execute("SELECT * FROM memories WHERE user_id=? AND status IN ('current','historical') ORDER BY recorded_at,logical_id",
-                            (user_id,)).fetchall()
-        active = {row["id"]: row for row in rows if active_at(row, point)}
-        if materialize:
-            for mem in active.values():
-                group = mem["event_id"] if mem["event_id"] != "GENERAL" else mem["topic_id"]
-                note_id = "TOPIC_" + hashlib.sha256(group.encode()).hexdigest()[:24]
-                claim_id = "TC_" + hashlib.sha256(mem["logical_id"].encode()).hexdigest()[:24]
-                conn.execute(
-                    "INSERT OR IGNORE INTO notes(note_id,user_id,topic_id,title) VALUES (?,?,'TOPIC',?)",
-                    (note_id, user_id, group))
-                old_ref = conn.execute(
-                    """SELECT cs.memory_id,m.status FROM claim_sources cs
-                       JOIN memories m ON m.user_id=cs.user_id AND m.id=cs.memory_id
-                       WHERE cs.user_id=? AND cs.claim_id=?""", (user_id, claim_id)).fetchone()
-                if old_ref and old_ref["memory_id"] == mem["id"]:
-                    continue
-                if old_ref:
-                    _archive_note(conn, user_id, note_id)
-                    conn.execute("DELETE FROM claim_sources WHERE user_id=? AND claim_id=?", (user_id, claim_id))
-                number = conn.execute("SELECT COALESCE(MAX(sentence_no),0)+1 FROM note_claims WHERE user_id=? AND note_id=?",
-                                      (user_id,note_id)).fetchone()[0]
-                who = "我" if mem["subject_id"] == "使用者" else mem["subject_id"]
-                qualifier = "" if mem["modality"] == "已確定" else f"（{mem['modality']}）"
-                relation = mem["relation"]
-                val = mem["value"]
-                event_id = mem["event_id"] or "GENERAL"
-                event_name = "" if event_id == "GENERAL" or event_id.startswith("EVENT_") else event_id.split("@")[0]
-                if relation in {"喜歡", "不喜歡", "習慣", "偏好", "常喝", "平時喝", "想學", "正在學", "想購買"}:
-                    sentence = f"{who}{relation}{val}{qualifier}。"
-                elif relation in {"關係", "人物關係", "與使用者的關係", "身分", "身份", "人物身份", "人物身分"} and mem["subject_id"] != "使用者":
-                    clean_val = val.removeprefix("使用者的").removeprefix("我的")
-                    sentence = f"{who}是我的{clean_val}{qualifier}。"
-                elif relation in {"認識時間", "認識多久"} and mem["subject_id"] != "使用者":
-                    sentence = f"我和{who}認識{val}了{qualifier}。"
-                elif relation in {"互動習慣", "日常互動", "相處習慣"} and mem["subject_id"] != "使用者":
-                    clean_val = val.removeprefix("平常")
-                    sentence = f"我和{who}平常{clean_val}{qualifier}。"
-                elif relation in {"同行人物", "同行者", "參與者"} and mem["subject_id"] != "使用者":
-                    sentence = f"我和{who}一起{event_name}{qualifier}。" if event_name else f"{who}與我同行{qualifier}。"
-                elif relation in {"查詢事項", "意向", "待辦事項"} and mem["subject_id"] != "使用者" and re.match(r"^(?:會|晚點|要去|想|打算|準備)", val):
-                    sentence = f"{who}{val}{qualifier}。"
-                elif relation == "飲品選擇":
-                    sentence = f"{who}點了{val}{qualifier}。"
-                elif relation in {"購買意向", "購買目標"} and who == "我":
-                    sentence = f"我{val}{qualifier}。" if re.match(r"^(?:想|打算|希望|計畫|準備)", val) else f"我想買{val}{qualifier}。"
-                elif relation == "場所評價":
-                    sentence = f"{who}覺得{val}{qualifier}。"
-                elif event_name and event_name not in relation and event_name not in val and val not in event_name:
-                    if relation in {"活動時間", "學習頻率"}:
-                        sentence = f"{who}{val}會去{event_name}{qualifier}。"
-                    elif relation in {"學習進度", "持續時間"}:
-                        sentence = f"{who}{event_name}{val}{qualifier}。"
-                    elif relation in {"未來計畫日期", "活動日期"}:
-                        sentence = f"{who}預計在{val}{event_name}{qualifier}。"
-                    elif re.search(r"價格|票價|費用", relation):
-                        clean_rel = relation.removesuffix("確認")
-                        sentence = f"{event_name}的{clean_rel}為{val}{qualifier}。"
-                    else:
-                        sentence = f"{who}在{event_name}的{relation}是{val}{qualifier}。"
-                elif who == "我" and re.match(r"^(?:想|希望|每個?星期|每週|每天|平常|平時|最近)", val):
-                    sentence = f"我{val}{qualifier}。"
-                else:
-                    sentence = f"{who}的{relation}是{val}{qualifier}。"
-                conn.execute(
-                    """INSERT INTO note_claims (claim_id,user_id,note_id,paragraph_no,sentence_no,sentence)
-                       VALUES (?,?,?,1,?,?)
-                       ON CONFLICT(claim_id,user_id) DO UPDATE SET sentence=excluded.sentence,version=version+1""",
-                    (claim_id,user_id,note_id,number,sentence))
-                conn.execute("INSERT INTO claim_sources (user_id,claim_id,memory_id) VALUES (?,?,?)",
-                             (user_id,claim_id,mem["id"]))
-                conn.execute("UPDATE notes SET revision=revision+1 WHERE user_id=? AND note_id=?",
-                             (user_id,note_id))
-        return [dict(row) for row in conn.execute(
-            """SELECT n.title,n.note_id,nc.claim_id,nc.sentence,nc.version,nc.origin,cs.memory_id
-               FROM notes n JOIN note_claims nc ON nc.note_id=n.note_id AND nc.user_id=n.user_id
-               JOIN claim_sources cs ON cs.claim_id=nc.claim_id AND cs.user_id=nc.user_id
-               WHERE n.user_id=? AND n.topic_id='TOPIC' ORDER BY n.title,nc.sentence_no""", (user_id,))
-                if row["memory_id"] in active]
+def db_topic_claims(db_path,user_id,*,materialize=False):
+    return [dict(memory_id=m['id'],sentence=m['content'],claim_id=None) for m in db_list_memories(db_path,user_id) if m['status']=='current']
 
+def db_topic_generation(*args,**kwargs):
+    raise ValueError('舊版記憶結構介面已停用；請使用 MemoryService。')
 
-def db_topic_generation(db_path, user_id, note_id, fingerprint, claims=None, sentences=None):
-    """主題段落沿用原句子與記憶；模型在交易外生成，提交重新核對版本及來源。"""
-    with get_connection(db_path) as conn:
-        if claims is None:
-            row = conn.execute("SELECT source_hash FROM notes WHERE user_id=? AND note_id=?", (user_id,note_id)).fetchone()
-            return bool(row and row["source_hash"] == fingerprint)
-        conn.execute("BEGIN IMMEDIATE")
-        for claim in claims:
-            row = conn.execute("SELECT version,sentence FROM note_claims WHERE user_id=? AND claim_id=?",
-                               (user_id,claim["claim_id"])).fetchone()
-            mem = conn.execute("SELECT status FROM memories WHERE user_id=? AND id=?", (user_id,claim["memory_id"])).fetchone()
-            if not row or row["version"] != claim["version"] or row["sentence"] != claim["sentence"] or not mem or mem["status"] != "current":
-                raise VersionConflict("個人紀錄已更新，請重新整理。")
-        _archive_note(conn,user_id,note_id)
-        for claim, sentence in zip(claims,sentences):
-            conn.execute("UPDATE note_claims SET sentence=?,version=version+1 WHERE user_id=? AND claim_id=?",
-                         (sentence,user_id,claim["claim_id"]))
-        conn.execute("UPDATE notes SET source_hash=?,generator='topics-supported-v1',revision=revision+1 WHERE user_id=? AND note_id=?",
-                     (fingerprint,user_id,note_id))
+def db_confirm_diary_facts(*args,**kwargs):
+    raise ValueError('舊版記憶結構介面已停用；請使用 MemoryService。')
 
-
-def db_confirm_diary_facts(db_path: str, user_id: str, draft: dict, prepared: list, now: str) -> dict:
-    """確認日記的新事實時重新核對手寫句及記憶，避免來源失效或覆蓋既有紀錄。"""
-    request_id = draft["request_id"]
-    with get_connection(db_path) as conn:
-        conn.execute("BEGIN IMMEDIATE")
-        done = conn.execute("SELECT 1 FROM revisions WHERE user_id=? AND request_id=?",
-                            (user_id, request_id)).fetchone()
-        if done:
-            return {"status": "idempotent_replay", "request_id": request_id}
-        pending = conn.execute("SELECT 1 FROM correction_drafts WHERE user_id=? AND preview_id=?",
-                               (user_id, draft["preview_id"])).fetchone()
-        claim = conn.execute("SELECT * FROM note_claims WHERE user_id=? AND claim_id=?",
-                             (user_id, draft["claim_id"])).fetchone()
-        if not pending or not claim or claim["version"] != draft["version"] or claim["sentence"] != draft["sentence"]:
-            raise VersionConflict("手寫句已改變，請重新預覽。")
-        _archive_note(conn, user_id, claim["note_id"])
-        session_id = f"{user_id}:journal"
-        conn.execute("INSERT OR IGNORE INTO conversations(id,user_id,started_at) VALUES (?,?,?)",
-                     (session_id, user_id, now))
-        source_id = "U_CORR_" + uuid.uuid4().hex
-        conn.execute("INSERT INTO messages(id,user_id,session_id,role,text,sent_at) VALUES (?,?,?,'user',?,?)",
-                     (source_id, user_id, session_id, claim["sentence"], now))
-        ids = []
-        reviews = []
-        for memory, search, quote in prepared:
-            existing = conn.execute(
-                """SELECT id,value FROM memories WHERE user_id=? AND status='current'
-                   AND subject_id=? AND event_id=? AND relation=? ORDER BY recorded_at,id""",
-                (user_id, memory["subject_id"], memory["event_id"], memory["relation"])).fetchall()
-            same = next((row for row in existing if row["value"] == memory["value"]), None)
-            if existing and same is None:
-                review_id = "REV_" + uuid.uuid4().hex
-                candidate = {**memory, "message_id": source_id, "quote": quote,
-                             "diary_claim": [claim["claim_id"], claim["version"] + 1]}
-                _insert_review(conn, user_id, {
-                    "id": review_id, "kind": "update_suspect", "existing_memory_id": existing[-1]["id"],
-                    "source_message_id": source_id, "quote": quote, "created_at": now,
-                    "candidate_json": json.dumps(candidate, ensure_ascii=False),
-                    "question": f"手寫日記提到「{quote}」。原先記錄的是「{existing[-1]['value']}」。要如何處理？",
-                })
-                reviews.append(review_id)
-                continue
-            if same:
-                mid = same["id"]
-                conn.execute("INSERT OR IGNORE INTO memory_sources(user_id,memory_id,message_id,quote) VALUES (?,?,?,?)",
-                             (user_id, mid, source_id, quote))
-            else:
-                mid = memory["id"]
-                _insert_memory(conn, user_id, memory, search, [{"message_id": source_id, "quote": quote}])
-            ids.append(mid)
-            conn.execute("INSERT OR IGNORE INTO claim_sources(user_id,claim_id,memory_id) VALUES (?,?,?)",
-                         (user_id, claim["claim_id"], mid))
-        conn.execute("UPDATE note_claims SET version=version+1 WHERE user_id=? AND claim_id=?",
-                     (user_id, claim["claim_id"]))
-        conn.execute("UPDATE notes SET revision=revision+1 WHERE user_id=? AND note_id=?",
-                     (user_id, claim["note_id"]))
-        conn.execute(
-            """INSERT INTO revisions (user_id,request_id,before_json,after_json,reason,recorded_at)
-               VALUES (?,?,?,?,?,?)""",
-            (user_id, request_id, "{}", json.dumps({"preview_id": draft["preview_id"], "memory_ids": ids,
-                                                   "pending_reviews": reviews}),
-             "使用者確認日記新事實", now))
-        conn.execute("DELETE FROM correction_drafts WHERE user_id=? AND preview_id=?", (user_id, draft["preview_id"]))
-        return {"status": "committed", "request_id": request_id, "memory_ids": ids, "pending_reviews": reviews}

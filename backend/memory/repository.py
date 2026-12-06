@@ -2,7 +2,7 @@
 import json
 import uuid
 from datetime import datetime, timezone
-from ..database import get_connection, _insert_memory, VersionConflict
+from ..database import get_connection, _insert_memory, VersionConflict, memory_row
 from ..temporal import local_instant
 from .models import MemoryValidationError, AddMemoryResult
 from .fingerprint import memory_fingerprint
@@ -41,7 +41,7 @@ class MemoryRepository:
 
     @staticmethod
     def _current(c,u):
-        return [dict(r) for r in c.execute("SELECT m.*,s.embedding_model,s.dimension,s.vector_json FROM memories m LEFT JOIN memory_search s ON m.user_id=s.user_id AND m.id=s.memory_id WHERE m.user_id=? AND m.status='current' ORDER BY m.id",(u,))]
+        return [memory_row(c,r) for r in c.execute("SELECT m.*,s.embedding_model,s.dimension,s.vector_json FROM memories m LEFT JOIN memory_search s ON m.user_id=s.user_id AND m.id=s.memory_id WHERE m.user_id=? AND m.status='current' ORDER BY m.id",(u,))]
 
     def snapshot(self,u,refs):
         with get_connection(self.db_path) as c:
@@ -63,36 +63,61 @@ class MemoryRepository:
 
     def commit_add(self,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question):
         with get_connection(self.db_path) as c:
-            c.execute('BEGIN IMMEDIATE'); self._verify(c,u,refs,sources,current)
-            if duplicates and not conflicts:
-                return AddMemoryResult('duplicate',duplicates[0])
-            if conflicts:
-                # If the candidate is also a duplicate, reuse its existing ID;
-                # a duplicate must never create another memory row.
-                target=duplicates[0] if duplicates else m['id']
-                existing_ids=set(conflicts)|set(duplicates)
-                for r in c.execute("SELECT r.id,r.candidate_json FROM memory_reviews r WHERE r.user_id=? AND r.kind='conflict' AND r.status='open'",(u,)):
-                    payload=json.loads(r['candidate_json']); mid=payload.get('candidate_memory_id')
-                    old=c.execute("SELECT * FROM memories WHERE user_id=? AND id=? AND status IN ('pending','current')",(u,mid)).fetchone()
-                    members={x[0] for x in c.execute('SELECT memory_id FROM memory_review_members WHERE user_id=? AND review_id=?',(u,r['id']))}
-                    if old and ((duplicates and mid==target and members==existing_ids) or (not duplicates and old['status']=='pending' and memory_fingerprint(dict(old))==memory_fingerprint(m) and members-{mid}==existing_ids)):
-                        return AddMemoryResult('conflict',mid,r['id'])
-                if not duplicates:
-                    self._store(c,u,m,search,evidence)
-                    c.execute("UPDATE memories SET status='pending' WHERE user_id=? AND id=?",(u,target))
-                rid=new_id('REV_')
-                c.execute("INSERT INTO memory_reviews (id,user_id,kind,status,question,candidate_json,created_at) VALUES (?,?,'conflict','open',?,?,?)",(rid,u,question,json.dumps({'candidate_memory_id':target,'source_candidate_memory_id':target,'duplicates':duplicates,'conflicts':conflicts,'evidence':evidence},ensure_ascii=False),now()))
-                c.executemany('INSERT INTO memory_review_members VALUES (?,?,?)',[(u,rid,mid) for mid in sorted(existing_ids|{target})])
-                return AddMemoryResult('conflict',target,rid,question)
-            self._store(c,u,m,search,evidence)
-            return AddMemoryResult('added',m['id'])
+            c.execute('BEGIN IMMEDIATE')
+            return self._commit_add(c,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question)
+
+    @staticmethod
+    def _attach_evidence(c,u,mid,evidence):
+        for e in evidence:
+            if e['kind']=='message':
+                c.execute('INSERT OR IGNORE INTO memory_sources(user_id,memory_id,message_id,quote) VALUES (?,?,?,?)',(u,mid,e['id'],e['quote']))
+            elif e['kind']=='diary':
+                c.execute('INSERT OR IGNORE INTO memory_diary_sources VALUES (?,?,?,?)',(u,mid,e['id'],e['revision']))
+
+    def _commit_add(self,c,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question):
+        self._verify(c,u,refs,sources,current)
+        if duplicates and not conflicts:
+            self._attach_evidence(c,u,duplicates[0],evidence)
+            return AddMemoryResult('duplicate',duplicates[0])
+        if conflicts:
+            # If the candidate is also a duplicate, reuse its existing ID;
+            # a duplicate must never create another memory row.
+            target=duplicates[0] if duplicates else m['id']
+            existing_ids=set(conflicts)|set(duplicates)
+            for r in c.execute("SELECT r.id,r.candidate_json FROM memory_reviews r WHERE r.user_id=? AND r.kind='conflict' AND r.status='open'",(u,)):
+                payload=json.loads(r['candidate_json']); mid=payload.get('candidate_memory_id')
+                old=c.execute("SELECT * FROM memories WHERE user_id=? AND id=? AND status IN ('pending','current')",(u,mid)).fetchone()
+                members={x[0] for x in c.execute('SELECT memory_id FROM memory_review_members WHERE user_id=? AND review_id=?',(u,r['id']))}
+                if old and ((duplicates and mid==target and members==existing_ids) or (not duplicates and old['status']=='pending' and memory_fingerprint(memory_row(c,old))==memory_fingerprint(m) and members-{mid}==existing_ids)):
+                    self._attach_evidence(c,u,mid,evidence)
+                    return AddMemoryResult('conflict',mid,r['id'],question)
+            if duplicates:
+                self._attach_evidence(c,u,target,evidence)
+            if not duplicates:
+                self._store(c,u,m,search,evidence)
+                c.execute("UPDATE memories SET status='pending' WHERE user_id=? AND id=?",(u,target))
+            rid=new_id('REV_')
+            c.execute("INSERT INTO memory_reviews (id,user_id,kind,status,question,candidate_json,created_at) VALUES (?,?,'conflict','open',?,?,?)",(rid,u,question,json.dumps({'candidate_memory_id':target,'source_candidate_memory_id':target,'duplicates':duplicates,'conflicts':conflicts,'evidence':evidence},ensure_ascii=False),now()))
+            c.executemany('INSERT INTO memory_review_members VALUES (?,?,?)',[(u,rid,mid) for mid in sorted(existing_ids|{target})])
+            return AddMemoryResult('conflict',target,rid,question)
+        self._store(c,u,m,search,evidence)
+        return AddMemoryResult('added',m['id'])
+
+
+    def commit_prepared(self,c,u,plan):
+        """Commit a prepared addition in a caller-owned transaction; no network calls."""
+        if plan.rejection is not None:
+            self._verify(c,u,plan.refs,plan.sources,plan.current)
+            return AddMemoryResult('unsupported',reason=plan.rejection)
+        return self._commit_add(c,u,plan.refs,plan.sources,plan.current,plan.candidate,
+                                plan.search,plan.evidence,plan.duplicates,plan.conflicts,plan.question)
 
     @staticmethod
     def _review(c,u,rid):
         r=c.execute("SELECT * FROM memory_reviews WHERE user_id=? AND id=? AND kind='conflict'",(u,rid)).fetchone()
         if not r: raise MemoryValidationError('找不到衝突。')
         result=dict(r)
-        result['memories']=[dict(m) for m in c.execute('SELECT m.* FROM memories m JOIN memory_review_members r ON r.user_id=m.user_id AND r.memory_id=m.id WHERE r.user_id=? AND r.review_id=? ORDER BY m.id',(u,rid))]
+        result['memories']=[memory_row(c,m) for m in c.execute('SELECT m.* FROM memories m JOIN memory_review_members r ON r.user_id=m.user_id AND r.memory_id=m.id WHERE r.user_id=? AND r.review_id=? ORDER BY m.id',(u,rid))]
         final=c.execute('SELECT memory_id,decisions_json FROM memory_review_resolutions WHERE user_id=? AND review_id=?',(u,rid)).fetchone()
         result['selected_memory_id']=final['memory_id'] if final else None
         result['decisions']=json.loads(final['decisions_json']) if final else None
@@ -155,7 +180,8 @@ class MemoryRepository:
             did=row['diary_id']
             d=c.execute('SELECT * FROM diaries WHERE user_id=? AND diary_id=?',(u,did)).fetchone()
             mids=[r[0] for r in c.execute('SELECT memory_id FROM diary_memories WHERE user_id=? AND diary_id=? ORDER BY memory_id',(u,did))]
-            c.execute('INSERT INTO diary_history VALUES (?,?,?,?,?,?,?,?,?)',(u,did,d['revision'],d['title'],d['content'],json.dumps(mids),d['generator'],d['generated_at'],now()))
+            message_ids=[r[0] for r in c.execute('SELECT message_id FROM diary_messages WHERE user_id=? AND diary_id=? ORDER BY message_id',(u,did))]
+            c.execute('INSERT INTO diary_history(user_id,diary_id,revision,title,content,memory_ids,generator,generated_at,archived_at,message_ids) VALUES (?,?,?,?,?,?,?,?,?,?)',(u,did,d['revision'],d['title'],d['content'],json.dumps(mids),d['generator'],d['generated_at'],now(),json.dumps(message_ids)))
             c.execute('UPDATE diaries SET revision=revision+1,updated_at=? WHERE user_id=? AND diary_id=?',(now(),u,did))
         c.execute(f'INSERT OR IGNORE INTO diary_memories(user_id,diary_id,memory_id) SELECT user_id,diary_id,? FROM diary_memories WHERE user_id=? AND memory_id IN ({placeholders})',(new,u,*old_ids))
         c.execute(f'DELETE FROM diary_memories WHERE user_id=? AND memory_id IN ({placeholders})',(u,*old_ids))
@@ -188,10 +214,9 @@ class MemoryRepository:
                 if decision=='corrected':
                     c.execute("UPDATE memories SET status='corrected' WHERE user_id=? AND id=?",(u,mid))
                 elif decision=='updated' and new is not None and old['status']=='current':
-                    start=new.get('valid_from')
-                    if not start or (old['valid_from'] and local_instant(start)<=local_instant(old['valid_from'])):
-                        raise MemoryValidationError('updated 必須指定晚於舊記憶的生效時間。')
-                    c.execute("UPDATE memories SET status='historical',valid_to=? WHERE user_id=? AND id=?",(start,u,mid))
+                    if old['kind'] != new['kind']:
+                        raise MemoryValidationError('updated 必須保留記憶種類；種類錯誤請使用 corrected。')
+                    c.execute("UPDATE memories SET status='historical' WHERE user_id=? AND id=?",(u,mid))
                 else: raise MemoryValidationError('無效的解決決策；pending 不可標 updated。')
             self._move_diary_links(c,u,[mid for mid,decision in decisions.items() if decision=='corrected'],selected)
             c.execute("UPDATE memory_reviews SET status='resolved',resolved_at=? WHERE user_id=? AND id=?",(now(),u,review['id']))
