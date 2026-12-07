@@ -61,6 +61,7 @@ def hybrid_search(
     user_id: str = "",
     ranking: str = "rrf",
     allow_mock: bool = True,
+    timezone_name: str = "Asia/Taipei",
 ) -> List[Dict[str, Any]]:
     """
     執行 BM25 + 向量搜尋 + RRF 融合，並依 mode (current / at_date / original / revision_history) 與 query_date 篩選有效記憶版本
@@ -71,8 +72,9 @@ def hybrid_search(
         return []
     if not user_id:
         raise ValueError("缺少登入使用者識別。")
-    point = reference_time(query_date)
-    calendar_day = point.date().isoformat()
+    from zoneinfo import ZoneInfo
+    from datetime import date
+    calendar_day = date.fromisoformat(query_date).isoformat() if query_date else datetime.now(ZoneInfo(timezone_name)).date().isoformat()
     if mode not in ("current", "at_date", "original", "revision_history") or ranking not in ("rrf", "bm25", "vector"):
         raise ValueError("無效的檢索模式。")
     q_tokens = set(tokenize_chinese(query_text)) if ranking != "vector" else set()
@@ -104,7 +106,7 @@ def hybrid_search(
         if d['status']=='corrected': return False
         if mode=='original': return d['version']==versions.get(d['logical_id'])
         if mode=='at_date':
-            return d['status']=='current' and (d['kind']=='status' or matches_day(d['event_time'],calendar_day))
+            return d['status']=='current' and (d['kind']=='status' or matches_day(d['event_time'],calendar_day,timezone_name))
         return d['status']=='current'
 
     docs = [d for d in docs if eligible(d)]

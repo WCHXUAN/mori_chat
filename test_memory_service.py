@@ -64,7 +64,7 @@ def main():
             c.execute('INSERT INTO users VALUES (?,?,?,?,?,1)',('OTHER','other@example.com','other','hash',T))
             c.execute('INSERT INTO conversations VALUES (?,?,?)',('S',U,T))
             for i,text in enumerate(['咖哩飯','牛肉麵','義大利麵','茶','咖啡','果汁','2026-12-05改喝果汁'],1):
-                c.execute('INSERT INTO messages VALUES (?,?,?,?,?,?)',(str(i),U,'S','user',text,T))
+                c.execute('INSERT INTO messages(id,user_id,session_id,role,text,sent_at) VALUES (?,?,?,?,?,?)',(str(i),U,'S','user',text,T))
         repo=MemoryRepository(db); svc=MemoryService(repo,complete); diary=DiaryRepository(db)
         def add(v,i,relation='午餐',valid_from='2026-12-04'):
             r=svc.add_memory(U,fields(v,relation,valid_from),[SourceRef('message',str(i))]); print(v,r.status,r.memory_id,r.review_id);return r

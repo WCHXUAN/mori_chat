@@ -283,11 +283,12 @@ class MoriRequestHandler(BaseHTTPRequestHandler):
                     return
                 messages = save_chat_turn(
                     db_path, payload.get("text"), payload.get("request_id"),
-                    reply_generator=lambda history, text: self._router(user["id"]).generate(
-                        history, text, db_path=db_path, user_id=user["id"], query_date=payload.get("query_date")
+                    timed_reply_generator=lambda history, text, local_sent_at, zone, previous: self._router(user["id"]).generate(
+                        history, text, db_path=db_path, user_id=user["id"], query_date=payload.get("query_date"), local_sent_at=local_sent_at, timezone_name=zone, previous_message=previous
                     ),
                     user_id=user["id"],
                     session=payload.get("session"),
+                    local_sent_at=payload.get("local_sent_at"), timezone_name=payload.get("timezone"),
                 )
                 self._send_json({"status": "ok", "messages": messages})
                 return
@@ -421,17 +422,10 @@ def main():
     args = parser.parse_args()
     if args.embedding:
         os.environ["EMBEDDING_PROVIDER"] = args.embedding
-    else:
-        os.environ.setdefault(
-            "EMBEDDING_PROVIDER",
-            "mock" if args.chat_mode == "mock" else "ollama",
-        )
-    if os.environ["EMBEDDING_PROVIDER"].strip().lower() == "bm25":
-        parser.error(
-            "新版記憶寫入需要 embedding 進行衝突偵測，"
-            "請使用 --embedding ollama、openai 或 gemini。"
-        )
-    
+    elif "MOCK_MODE" not in os.environ:
+        os.environ.setdefault("EMBEDDING_PROVIDER",
+                              "mock" if args.chat_mode == "mock" else "ollama")
+
     # 帳號、Session、聊天、記憶與筆記共用唯一 SQLite 檔案。
     init_db(DB_PATH)
 

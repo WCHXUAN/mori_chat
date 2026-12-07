@@ -27,15 +27,16 @@ class MemoryRepository:
         result=[]
         for ref in refs:
             if ref.kind=='message' and ref.revision is None:
-                row=c.execute("SELECT text,sent_at FROM messages WHERE user_id=? AND id=? AND role='user'",(u,ref.id)).fetchone()
+                row=c.execute("SELECT text,sent_at,local_sent_at,timezone FROM messages WHERE user_id=? AND id=? AND role='user'",(u,ref.id)).fetchone()
                 if not row: raise MemoryValidationError('找不到使用者訊息來源。')
-                result.append(dict(kind='message',id=ref.id,text=row['text'],date=row['sent_at']))
+                from ..temporal import message_local
+                result.append(dict(kind='message',id=ref.id,text=row['text'],date=message_local(row),timezone=row['timezone']))
             elif ref.kind=='diary' and type(ref.revision) is int and ref.revision>0:
-                row=c.execute('SELECT content,generator,entry_date FROM diaries WHERE user_id=? AND diary_id=? AND revision=?',(u,ref.id,ref.revision)).fetchone()
+                row=c.execute('SELECT content,generator,entry_date,timezone FROM diaries WHERE user_id=? AND diary_id=? AND revision=?',(u,ref.id,ref.revision)).fetchone()
                 if not row:
-                    row=c.execute('SELECT h.content,h.generator,d.entry_date FROM diary_history h JOIN diaries d ON h.user_id=d.user_id AND h.diary_id=d.diary_id WHERE h.user_id=? AND h.diary_id=? AND h.revision=?',(u,ref.id,ref.revision)).fetchone()
+                    row=c.execute('SELECT h.content,h.generator,d.entry_date,d.timezone FROM diary_history h JOIN diaries d ON h.user_id=d.user_id AND h.diary_id=d.diary_id WHERE h.user_id=? AND h.diary_id=? AND h.revision=?',(u,ref.id,ref.revision)).fetchone()
                 if not row or row['generator']!='manual': raise MemoryValidationError('日記來源必須是使用者編輯過的指定版本。')
-                result.append(dict(kind='diary',id=ref.id,revision=ref.revision,text=row['content'],date=row['entry_date']))
+                result.append(dict(kind='diary',id=ref.id,revision=ref.revision,text=row['content'],date=row['entry_date'],timezone=row['timezone']))
             else: raise MemoryValidationError('無效的來源類型或版本。')
         return result
 
@@ -64,6 +65,7 @@ class MemoryRepository:
     def commit_add(self,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question):
         with get_connection(self.db_path) as c:
             c.execute('BEGIN IMMEDIATE')
+            m=dict(m,recorded_at=now())
             return self._commit_add(c,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question)
 
     @staticmethod
@@ -195,6 +197,7 @@ class MemoryRepository:
             members={m['id']:m for m in live['memories']}
             if new is not None:
                 self._verify(c,u,refs,sources,current)
+                new=dict(new,recorded_at=now())
                 if selected!=new['id'] or set(decisions)!=set(members): raise MemoryValidationError('解決計畫不完整。')
                 # Keep the existing logical chain if precisely one current predecessor is updated.
                 updated=[members[k] for k,v in decisions.items() if v=='updated']

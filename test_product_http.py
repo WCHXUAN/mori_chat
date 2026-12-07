@@ -53,7 +53,9 @@ def main():
         try:
             assert client.open(base+'/',timeout=10).status==200
             user=api('/api/auth/register',dict(email='http@example.com',display_name='Test',password='test-password-123'))['user']['id']
-            message=api('/api/chat/messages',dict(text='午餐吃麵。',request_id=str(uuid.uuid4())))['messages'][0]
+            local=datetime.now(TAIPEI).isoformat()
+            message=api('/api/chat/messages',dict(text='午餐吃麵。',request_id=str(uuid.uuid4()),local_sent_at=local,timezone='Asia/Taipei'))['messages'][0]
+            assert message['local_sent_at']==local and message['timezone']=='Asia/Taipei' and message['sent_at'].endswith('+00:00')
             memory_service=MemoryService(MemoryRepository(app.DB_PATH),complete)
             mid=memory_service.add_memory(user,dict(content='午餐吃麵',kind='event',event_time={'start_date':day}),[SourceRef('message',message['id'])]).memory_id
             router.complete=complete

@@ -42,7 +42,7 @@ class MemoryService:
         return self.repository.commit_add(user_id,refs,raw,current,plan.candidate,plan.search,
                                           plan.evidence,plan.duplicates,plan.conflicts,plan.question)
 
-    def prepare_diary_additions(self,user_id,diary_id,revision,day,content,entries):
+    def prepare_diary_additions(self,user_id,diary_id,revision,day,content,entries,*,timezone_name="Asia/Taipei"):
         """Plan writes against the proposed manual diary version, outside a write transaction.
 
         Each entry has fields and optionally conflict_with. The future source is
@@ -50,7 +50,7 @@ class MemoryService:
         Return plans and a simulated current set for the source matcher.
         """
         refs=(SourceRef('diary',diary_id,revision),)
-        raw=[dict(kind='diary',id=diary_id,revision=revision,text=content,date=day)]
+        raw=[dict(kind='diary',id=diary_id,revision=revision,text=content,date=day,timezone=timezone_name)]
         _,current=self.repository.snapshot(user_id,())
         plans=[]
         for entry in entries:
@@ -65,15 +65,13 @@ class MemoryService:
                 current=sorted([*current,m],key=lambda r:r['id'])
         return plans,current
 
-    def list_open_reviews(self,user_id):
-        return self.repository.list_reviews(user_id)
-    def get_review(self,user_id,review_id):
-        return self.repository.get_review(user_id,review_id)
+    def list_open_reviews(self,user_id): return self.repository.list_reviews(user_id)
+    def get_review(self,user_id,review_id): return self.repository.get_review(user_id,review_id)
 
     def recheck_review(self,user_id,review_id,*,candidate_memory_id=None):
         """Refresh overlapping reviews after another resolution invalidates a member."""
-        review, candidate, search, current = self.repository.review_snapshot(user_id,review_id,candidate_memory_id)
-        duplicates, conflicts, question = self.detector.detect(candidate,search,[r for r in current if r['id']!=candidate['id']])
+        review,candidate,search,current=self.repository.review_snapshot(user_id,review_id,candidate_memory_id)
+        duplicates,conflicts,question=self.detector.detect(candidate,search,[r for r in current if r['id']!=candidate['id']])
         return self.repository.refresh_review(user_id,review,candidate,search,current,duplicates,conflicts,question)
 
     def resolve_by_selection(self,user_id,review_id,memory_id):
@@ -81,29 +79,15 @@ class MemoryService:
 
     def resolve_with_new(self,user_id,review_id,fields,sources,*,decisions):
         review=self.repository.get_review(user_id,review_id)
-        if review['status'] != 'open' or review['stale']:
-            raise MemoryValidationError('衝突已失效。')
-        members = {m['id']:m for m in review['memories']}
+        if review['status']!='open' or review['stale']: raise MemoryValidationError('衝突已失效。')
+        members={m['id']:m for m in review['memories']}
         if set(decisions)!=set(members) or any(v not in ('corrected','updated') for v in decisions.values()):
             raise MemoryValidationError('必須為每筆衝突成員指定 corrected 或 updated。')
-        m = self._candidate(fields); refs=tuple(sources)
-        raw,current = self.repository.snapshot(user_id,refs)
-        supported,reason,evidence = self.checker.check(m,raw)
-        if not supported:
-            raise MemoryValidationError('新記憶未獲來源支持：'+reason)
-        search = self.embed(m)
-        duplicate, conflict, _ = self.detector.detect(m,search,[r for r in current if r['id'] not in members])
-        if duplicate or conflict:
-            raise MemoryValidationError('新記憶與衝突範圍外的記憶重複或衝突，請先處理。')
-        return self.repository.commit_resolution(
-            user_id,
-            review,
-            m['id'],
-            decisions,
-            new=m,
-            search=search,
-            evidence=evidence,
-            refs=refs,
-            sources=raw,
-            current=current
-        )
+        m=self._candidate(fields); refs=tuple(sources)
+        raw,current=self.repository.snapshot(user_id,refs)
+        supported,reason,evidence=self.checker.check(m,raw)
+        if not supported: raise MemoryValidationError('新記憶未獲來源支持：'+reason)
+        search=self.embed(m)
+        duplicate,conflict,_=self.detector.detect(m,search,[r for r in current if r['id'] not in members])
+        if duplicate or conflict: raise MemoryValidationError('新記憶與衝突範圍外的記憶重複或衝突，請先處理。')
+        return self.repository.commit_resolution(user_id,review,m['id'],decisions,new=m,search=search,evidence=evidence,refs=refs,sources=raw,current=current)

@@ -72,7 +72,7 @@ def main():
         d=diary.save(U,date(2026,12,4),GeneratedDiary('午餐','午餐吃麵',['M1']),expected_revision=0)
         assert d['source_hash']==diary.fingerprint(U,date(2026,12,4))
         # Change date directly only for testing fingerprint sensitivity.
-        with get_connection(db) as c:c.execute("UPDATE event_time SET start_date='2026-12-05' WHERE memory_id='M1'")
+        with get_connection(db) as c:c.execute("UPDATE event_time SET start_date='2026-12-05', start_at_utc='2026-12-04T16:00:00+00:00', end_at_utc='2026-12-05T16:00:00+00:00' WHERE memory_id='M1'")
         assert d['source_hash']!=diary.fingerprint(U,date(2026,12,4))
         assert not db_day_memories(db,U,'2026-12-04')
         parsed=extract_with_model('今天午餐吃麵',lambda *a,**kw:json.dumps({'facts':[{'content':'午餐吃麵','kind':'event','event_time':{'start_date':'2026-12-04'},'source_quote':'今天午餐吃麵'}]}))

@@ -4,6 +4,7 @@ from datetime import date
 from .generator import parse_json
 from .models import DiaryError
 from .prompts import EDIT_SYSTEM_PROMPT
+from ..memory.event_time import memory_local, source_rule
 
 
 class DiaryEditor:
@@ -21,9 +22,10 @@ class DiaryEditor:
         diff = [{'old': old[a:b], 'new': content[c:d]}
                 for tag, a, b, c, d in difflib.SequenceMatcher(None, old, content, autojunk=False).get_opcodes()
                 if tag != 'equal']
-        payload = {'date': diary['entry_date'], 'old_content': old,
+        zone=diary.get('timezone','Asia/Taipei')
+        payload = {'date': diary['entry_date'], 'timezone':zone,'old_content': old,
                    'new_content': content, 'changes': diff,
-                   'linked_memories': linked, 'related_memories': related}
+                   'linked_memories': [memory_local(m,zone) for m in linked], 'related_memories': [memory_local(m,zone) for m in related]}
         raw = self.complete(EDIT_SYSTEM_PROMPT, json.dumps(payload, ensure_ascii=False), max_output_tokens=3000)
         if raw is None:
             raise DiaryError('Mock 模式不支援語意編輯。', 503)
@@ -54,6 +56,8 @@ class DiaryEditor:
                 from ..memory.event_time import validate_fields
                 if not isinstance(fields,dict) or not fields or set(fields)-{'content','kind','event_time'}:
                     raise DiaryError('無效記憶欄位。')
+                if 'event_time' in fields:
+                    fields=dict(fields,event_time=source_rule(fields['event_time'],zone))
                 if action == 'add':
                     candidate=validate_fields(fields)
                 else:

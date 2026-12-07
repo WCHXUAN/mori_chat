@@ -16,9 +16,11 @@ from .editor import DiaryEditor
 logger = logging.getLogger(__name__)
 
 
-def parse_day(value):
-    day = date.fromisoformat(value) if value else datetime.now(TAIPEI).date()
-    if day > datetime.now(TAIPEI).date():
+def parse_day(value, timezone_name="Asia/Taipei"):
+    from zoneinfo import ZoneInfo
+    today=datetime.now(ZoneInfo(timezone_name)).date()
+    day = date.fromisoformat(value) if value else today
+    if day > today:
         raise ValueError('不能生成未來日記。')
     return day
 
@@ -35,15 +37,15 @@ class DiaryService:
         if not query.strip():
             return []
         hits = hybrid_search(self.repository.db_path, query[:1000], mode='at_date',
-                             query_date=day.isoformat(), user_id=u, top_k=10, allow_mock=False)
+                             query_date=day.isoformat(), user_id=u, top_k=10, allow_mock=False, timezone_name=self.repository.timezone_for_day(u,day))
         ids = [h['id'] for h in hits if h['id'] not in exclude and h.get('eligible')
                and h.get('status') in ('current', 'historical')]
         return [m for m in db_get_memories_by_ids(self.repository.db_path, u, ids)
                 if m['status'] in ('current', 'historical')]
 
     def generate_diary(self, u, day_str=None, *, retry=False):
-        day = parse_day(day_str)
         repo = self.repository
+        day = parse_day(day_str,repo.timezone_for_day(u,day_str))
         old = repo.get(u, day)
         if old and old['generator'] == 'manual':
             return dict(old, state='manual')
@@ -63,7 +65,7 @@ class DiaryService:
         except Exception:
             logger.exception('日記背景記憶檢索失敗。')
             background = []
-        context = DiaryContext(day, memories, background, messages)
+        context = DiaryContext(day, memories, background, messages, repo.timezone_for_day(u,day))
         result = self.generator.generate(context)
         if not result.content:
             return dict(old or {}, state='empty')
@@ -95,7 +97,7 @@ class DiaryService:
         ops = self.editor.analyze(old, linked, related, new_content)
         writes = [op for op in ops if 'fields' in op]
         plans, projected = self.memory_service.prepare_diary_additions(
-            user_id, diary_id, old['revision']+1, old['entry_date'], new_content, writes)
+            user_id, diary_id, old['revision']+1, old['entry_date'], new_content, writes, timezone_name=old['timezone'])
 
         # Only a current/historical memory may support a final diary. New
         # unresolved candidates stay pending, and explicitly contradicted old
@@ -111,7 +113,7 @@ class DiaryService:
         def usable(rows):
             return [m for m in rows if m['id'] not in excluded and m['status'] in ('current', 'historical')]
 
-        context = DiaryContext(day, usable(daily), usable(linked+related+new_candidates), messages)
+        context = DiaryContext(day, usable(daily), usable(linked+related+new_candidates), messages, old['timezone'])
         sources = self.generator.source_matcher.match(context, new_content)
         # Newly planned rows do not exist yet. All existing candidate snapshots
         # must still agree when the transaction begins.
@@ -123,7 +125,7 @@ class DiaryService:
 
 def saved_diary(db_path, user_id, day_str, **kwargs):
     repo = DiaryRepository(db_path)
-    day = parse_day(day_str)
+    day = parse_day(day_str,repo.timezone_for_day(user_id,day_str))
     d = repo.get(user_id, day)
     fp = repo.fingerprint(user_id, day)
     generation_key = PROMPT_VERSION+':'+fp
@@ -143,7 +145,7 @@ def saved_diary(db_path, user_id, day_str, **kwargs):
 def list_dates(db_path, user_id, month=None):
     counts = {}
     for t in db_user_message_times(db_path, user_id):
-        k = local_instant(t).date().isoformat()
+        k = date.fromisoformat(t[:10]).isoformat()
         counts[k] = counts.get(k, 0)+1
     with get_connection(db_path) as c:
         entries = {r['entry_date']:dict(r) for r in c.execute('SELECT * FROM diaries WHERE user_id=?', (user_id,))}

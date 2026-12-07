@@ -12,6 +12,7 @@ class DiaryContext:
     memories: list[dict] = field(default_factory=list)
     background: list[dict] = field(default_factory=list)
     messages: list[dict] = field(default_factory=list)
+    timezone_name: str = "Asia/Taipei"
 
 @dataclass
 class GeneratedDiary:

@@ -1392,7 +1392,13 @@
     async function sendSavedChat(text) {
       if (loadingChat || sendingChat) return;
       if (pendingChatRequest?.text !== text || pendingChatRequest?.query_date !== chatReferenceDate) {
-        pendingChatRequest = { text, request_id: crypto.randomUUID(), query_date: chatReferenceDate };
+        const now = new Date();
+        const offset = -now.getTimezoneOffset();
+        const pad = n => String(n).padStart(2, '0');
+        const local = new Date(now.getTime() + offset * 60000).toISOString().slice(0,-1)
+          + (offset >= 0 ? '+' : '-') + pad(Math.floor(Math.abs(offset)/60)) + ':' + pad(Math.abs(offset)%60);
+        pendingChatRequest = { text, request_id: crypto.randomUUID(), query_date: chatReferenceDate,
+          local_sent_at: local, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
       }
       sendingChat = true;
       chatStatusMessage = liveChatMode === 'mock' ? '正在儲存…' : `Mori 正在使用 ${liveModelName} 回覆…`;

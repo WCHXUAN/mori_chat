@@ -4,8 +4,10 @@ from .models import GeneratedDiary, DiaryError
 from .prompts import SYSTEM_PROMPT
 from .source_matcher import DiarySourceMatcher
 from ..memory.fingerprint import canonical
+from ..memory.event_time import memory_local
+from ..temporal import message_local
 
-PROMPT_VERSION = 'diary-v4'
+PROMPT_VERSION = 'diary-v5'
 GENERATORS = {PROMPT_VERSION, PROMPT_VERSION + '-mock'}
 
 
@@ -26,12 +28,12 @@ class DiaryGenerator:
 
     def generate(self, context):
         def memory_rows(rows):
-            return [canonical(m) for m in rows
+            return [memory_local(canonical(m),context.timezone_name,context.day) for m in rows
                     if m.get('status') in (None, 'current', 'historical')]
-        payload = {'date': context.day.isoformat(),
+        payload = {'date': context.day.isoformat(),'timezone':context.timezone_name,
                    'daily_memories': memory_rows(context.memories),
                    'background_memories': memory_rows(context.background),
-                   'messages': [{'sent_at': m['sent_at'], 'text': m['text']} for m in context.messages
+                   'messages': [{'sent_at': message_local(m), 'text': m['text']} for m in context.messages
                                 if m.get('role', 'user') == 'user']}
         if not payload['daily_memories'] and not payload['messages']:
             return GeneratedDiary('我的日記', '', [])

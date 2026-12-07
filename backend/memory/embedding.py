@@ -14,8 +14,6 @@ import urllib.request
 from functools import lru_cache
 import unicodedata
 from typing import List
-import logging
-logger = logging.getLogger("mori.embedding")
 
 
 CUSTOM_DICT = [
@@ -178,17 +176,16 @@ def get_embedding(text: str) -> List[float]:
     return _mock_embedding(text)
 
 
-def safe_embedding(text: str) -> tuple[List[float], str]:
+def safe_embedding(text: str, *, strict: bool = False) -> tuple[List[float], str]:
+    """回傳 (向量, 模型名稱)。向量服務失敗時回傳 ([], "none")，讓呼叫端降級為純關鍵字檢索。
+
+    "none" 的資料之後可由 reindex_embeddings 補算。
+    """
     try:
         return get_embedding(text), embedding_model_name()
-    except EmbeddingError as exc:
-        logger.warning(
-            "Embedding 失敗：provider=%s, model=%s, error=%s",
-            embedding_provider(),
-            embedding_model_name(),
-            exc,
-            exc_info=True,
-        )
+    except EmbeddingError:
+        if strict:
+            raise
         return [], "none"
 
 

@@ -36,8 +36,8 @@ def seed(db):
         c.execute('INSERT INTO users VALUES (?,?,?,?,?,1)',(U,'test@example.com','test','hash',T))
         c.execute('INSERT INTO conversations VALUES (?,?,?)',('S',U,T))
         for mid, text in MESSAGES:
-            c.execute('INSERT INTO messages VALUES (?,?,?,?,?,?)',(mid,U,'S','user',text,T))
-        c.execute('INSERT INTO messages VALUES (?,?,?,?,?,?)',('ASSISTANT',U,'S','assistant','請試試喝咖啡。',T))
+            c.execute('INSERT INTO messages(id,user_id,session_id,role,text,sent_at) VALUES (?,?,?,?,?,?)',(mid,U,'S','user',text,T))
+        c.execute('INSERT INTO messages(id,user_id,session_id,role,text,sent_at) VALUES (?,?,?,?,?,?)',('ASSISTANT',U,'S','assistant','請試試喝咖啡。',T))
     for mid, relation, value in ROWS:
         m=dict(fields(relation,value),id=mid,logical_id='L'+mid,event_id='E'+mid,recorded_at=T)
         db_store_memory(db,U,m,make_search_record(m))
@@ -178,7 +178,7 @@ def test_extraction(db):
     with get_connection(db) as c:
         c.execute('INSERT INTO users VALUES (?,?,?,?,?,1)',(U,'test@example.com','test','hash',T))
         c.execute('INSERT INTO conversations VALUES (?,?,?)',('S',U,T))
-        c.execute('INSERT INTO messages VALUES (?,?,?,?,?,?)',('C1',U,'S','user','今天完成資料庫重構。',T))
+        c.execute('INSERT INTO messages(id,user_id,session_id,role,text,sent_at) VALUES (?,?,?,?,?,?)',('C1',U,'S','user','今天完成資料庫重構。',T))
     model=FixedModel(); mem=MemoryService(MemoryRepository(db),model.complete)
     def extract(_text):
         return {'facts':[dict(content='完成資料庫重構',kind='event',event_time={'start_date':DAY.isoformat()},
@@ -196,7 +196,7 @@ def category(text):
         if word in text:return word
     return 'other'
 
-def test_embedding(text):
+def test_embedding(text, **kwargs):
     categories=['午餐','晚餐','專題會議','公車','鍵盤','重構','登入','論文','other']
     vector=[0.0]*len(categories)
     vector[categories.index(category(text))]=1.0

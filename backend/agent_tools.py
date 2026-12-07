@@ -43,7 +43,7 @@ AGENT_TOOL_DEFINITIONS = [
             "properties": {
                 "content": {"type":"string","description":"完整原子事實"},
                 "kind": {"type":"string","enum":["event","status"]},
-                "event_time": {"type":"object","description":"event 必填，單次 start_date=YYYY-MM-DD；週期 frequency=WEEKLY/MONTHLY、weekdays_json=ISO星期數字陣列或 day_of_month。status 省略。","properties":{"start_date":{"type":"string"},"frequency":{"type":"string","enum":["WEEKLY","MONTHLY"]},"weekdays_json":{"type":"array","items":{"type":"integer"}},"day_of_month":{"type":"integer"},"interval_value":{"type":"integer"},"end_date":{"type":"string"}}}
+                "event_time": {"type":"object","description":"event 必填，單次 start_date=YYYY-MM-DD；週期 frequency=WEEKLY/MONTHLY、weekdays_json=ISO星期數字陣列或 day_of_month。status 省略。","properties":{"start_date":{"type":"string"},"local_time":{"type":"string","description":"明確當地時間 HH:MM:SS，未知則省略"},"frequency":{"type":"string","enum":["WEEKLY","MONTHLY"]},"weekdays_json":{"type":"array","items":{"type":"integer"}},"day_of_month":{"type":"integer"},"interval_value":{"type":"integer"},"end_date":{"type":"string"}}}
             },
             "required": ["content", "kind"]
         }
@@ -89,28 +89,32 @@ AGENT_TOOL_DEFINITIONS = [
 # 相容原先只包含記憶工具的匯入名稱；清單現在包含全部代理工具。
 def search_memories(db_path: str, user_id: str, query: str,
                     mode: str = "current", query_date: str | None = None,
-                    top_k: int = 5) -> dict[str, Any]:
+                    top_k: int = 5, timezone_name="Asia/Taipei") -> dict[str, Any]:
     if not isinstance(query, str) or not query.strip():
         raise ValueError("記憶查詢內容不可為空。")
     if mode not in ("current", "at_date", "original", "revision_history"):
         raise ValueError("不支援的記憶查詢模式。")
     top_k = max(1, min(int(top_k), 10))
     hits = hybrid_search(db_path, query.strip(), mode=mode, query_date=query_date,
-                         top_k=top_k, user_id=user_id, allow_mock=False)
+                         top_k=top_k, user_id=user_id, allow_mock=False, timezone_name=timezone_name)
+    from .memory.event_time import memory_local
+    hits=[memory_local(h,timezone_name,query_date) for h in hits]
     return {"status": "ok", "count": len(hits), "memories": [
         {k: h.get(k) for k in ("id", "logical_id", "content", "kind", "event_time", "status", "version", "recorded_at", "rrf_score", "eligible")}
         for h in hits
     ]}
 
 
-def write_memory(db_path,user_id,content,kind,event_time=None,*,source_text,memory_service):
+def write_memory(db_path,user_id,content,kind,event_time=None,*,source_text,memory_service,local_sent_at=None,timezone_name=None):
     if memory_service is None: raise ValueError('缺少 MemoryService。')
     explicit=re.search(r'(?:請|幫我|替我)\s*(?:記住|記下|記錄|保存|儲存|存下)',source_text)
     negated=re.search(r'(?:不要|不用|不必|別|請勿).{0,8}(?:記住|記下|記錄|保存|儲存|存下)',source_text)
     if not explicit or negated: raise ValueError('只有使用者明確要求記住時才能寫入。')
-    from .memory.event_time import validate_fields
-    fields=validate_fields(dict(content=content,kind=kind,event_time=event_time))
-    sid=db_record_tool_source(db_path,user_id,source_text,datetime.now(timezone.utc).isoformat())
+    from .memory.event_time import validate_fields, source_rule
+    from .temporal import chat_clock
+    utc, local, zone=chat_clock(local_sent_at,timezone_name)
+    fields=validate_fields(dict(content=content,kind=kind,event_time=source_rule(event_time,zone)))
+    sid=db_record_tool_source(db_path,user_id,source_text,utc,local,zone)
     r=memory_service.add_memory(user_id,fields,[SourceRef('message',sid)])
     return dict(status='ok',outcome=r.status,memory_id=r.memory_id,review_id=r.review_id,reason=r.reason,source_message_id=sid)
 
@@ -145,8 +149,8 @@ def get_date_info(date: str | None = None,
     }
 
 
-def get_today():
-    return {"today": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+def get_today(timezone_name="Asia/Taipei"):
+    return {"today": datetime.now(ZoneInfo(timezone_name)).isoformat()}
 
 
 def search_holidays(year: int | None = None, start_date: str | None = None,
@@ -261,22 +265,22 @@ def calculate(expression: str) -> dict[str, Any]:
 
 
 def execute_agent_tool(db_path: str, user_id: str, name: str,
-                       arguments: dict[str, Any], *, source_text: str | None = None, memory_service=None) -> dict[str, Any]:
+                       arguments: dict[str, Any], *, source_text: str | None = None, memory_service=None, local_sent_at=None, timezone_name=None) -> dict[str, Any]:
     """執行工具；使用者 ID 一律取自已驗證的登入 Session。"""
     if not isinstance(arguments, dict):
         raise ValueError("工具參數必須是 JSON 物件。")
     if {"user_id", "db_path", "source_text"} & arguments.keys():
         raise ValueError("不可在工具參數中指定使用者或資料庫。")
     if name == "search_memories":
-        return search_memories(db_path, user_id, **arguments)
+        return search_memories(db_path, user_id, **arguments, timezone_name=timezone_name or "Asia/Taipei")
     if name == "write_memory":
         if not source_text:
             raise ValueError("請在聊天中明確提出保存要求。")
-        return write_memory(db_path, user_id, **arguments, source_text=source_text,memory_service=memory_service)
+        return write_memory(db_path, user_id, **arguments, source_text=source_text,memory_service=memory_service,local_sent_at=local_sent_at,timezone_name=timezone_name)
     if name == "today":  # 已從模型工具清單移除（由 get_date_info 取代），保留供舊呼叫端使用
-        return get_today()
+        return get_today(timezone_name or "Asia/Taipei")
     if name == "get_date_info":
-        return get_date_info(**arguments)
+        return get_date_info(**dict({"timezone_name":timezone_name or "Asia/Taipei"},**arguments))
     if name == "search_holidays":
         return search_holidays(**arguments)
     if name == "calculate":

@@ -1,6 +1,6 @@
 /* 正式日記與個人紀錄。所有使用者文字均以 textContent 顯示。 */
 window.MoriProduct = (() => {
-  const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(new Date());
+  const today = () => new Intl.DateTimeFormat('sv-SE').format(new Date());
   const element = (tag, label, className = '') => {
     const node = document.createElement(tag);
     node.className = className;
@@ -48,12 +48,12 @@ window.MoriProduct = (() => {
     for (const memory of memories) {
       details.append(element('p', [memory.content, memory.event_time?.start_date, memory.status === 'corrected' ? '已更正' : ''].filter(Boolean).join(' · ')));
       for (const source of (memory.sources || [])) {
-        appendMessage({ id: source.message_id, text: source.message_text, sent_at: source.sent_at }, source.quote);
+        appendMessage({ id: source.message_id, text: source.message_text, sent_at: source.sent_at, local_sent_at: source.local_sent_at }, source.quote);
       }
     }
     function appendMessage(message, quote) {
       details.append(element('blockquote', quote || message.text, 'whitespace-pre-wrap text-neutral-600'));
-      details.append(element('small', message.sent_at));
+      details.append(element('small', (message.local_sent_at || message.sent_at)));
       if (message.id && !message.id.startsWith('U_CORR_')) {
         details.append(button('查看原始訊息', () => openJumpConfirmModal(null, message)));
       }
@@ -176,7 +176,7 @@ window.MoriProduct = (() => {
     paragraphs.append(sources);
     const chats = element('details'); chats.append(element('summary','整篇日記的關聯聊天（' + (data.messages || []).length + '）','cursor-pointer'));
     for (const message of data.messages || []) {
-      chats.append(element('blockquote', message.text, 'whitespace-pre-wrap text-neutral-600'), element('small', message.sent_at));
+      chats.append(element('blockquote', message.text, 'whitespace-pre-wrap text-neutral-600'), element('small', (message.local_sent_at || message.sent_at)));
       if (message.id && !message.id.startsWith('U_CORR_')) chats.append(button('查看原始訊息', () => openJumpConfirmModal(null, message)));
     }
     paragraphs.append(chats);

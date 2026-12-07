@@ -68,7 +68,7 @@ def needs_record(text):
 
 def make_search_record(memory: dict) -> dict:
     search_text = build_search_text(memory)
-    vector, model_name = safe_embedding(search_text)
+    vector, model_name = safe_embedding(search_text, strict=True)
     return {
         "search_text": search_text,
         "text_hash": compute_text_hash(search_text),
@@ -145,7 +145,8 @@ def mock_extractor(_text):
 
 def _run_extraction_batch(db_path,user_id,extractor,*,retry=False,message_ids=None,memory_service=None):
     from .models import SourceRef
-    from .event_time import validate_fields
+    from .event_time import validate_fields, source_rule
+    from ..temporal import message_local
     summary=dict(pending=0,skipped=0,processed=0,facts=0,stored=0,duplicates=0,reviews=0,discarded=0,incomplete=0,error=None,rejections={},coverage_unverified=0,recovery_calls=0,model_calls=0)
     pending=db_pending_user_messages(db_path,user_id,message_ids=message_ids)
     parked=db_pending_user_messages(db_path,user_id,min_attempts=3,max_attempts=2147483647,message_ids=message_ids)
@@ -165,7 +166,7 @@ def _run_extraction_batch(db_path,user_id,extractor,*,retry=False,message_ids=No
         by_id={m['id']:m for m in chunk}; counts={mid:0 for mid in by_id}; failed=set()
         try:
             context=db_extraction_context(db_path,user_id,chunk[0])
-            text='【上下文】\n'+'\n'.join(context)+'\n'+'\n'.join(f"【待擷取 {m['id']}｜{m['sent_at']}】\n{m['text']}" for m in chunk)
+            text='【上下文】\n'+'\n'.join(context)+'\n'+'\n'.join(f"【待擷取 {m['id']}｜local_sent_at={message_local(m)}｜timezone={m['timezone']}】\n{m['text']}" for m in chunk)
             summary['model_calls']+=1
             result=extract(text); facts=_get(result,'facts')
             if not isinstance(facts,list): raise ValueError('invalid facts')
@@ -179,32 +180,14 @@ def _run_extraction_batch(db_path,user_id,extractor,*,retry=False,message_ids=No
                     rule=_get(fact,'event_time')
                     if hasattr(rule,'model_dump'): rule=rule.model_dump()
                     elif hasattr(rule,'dict'): rule=rule.dict()
-                    fields=validate_fields(dict(content=_get(fact,'content'),kind=_get(fact,'kind'),event_time=rule))
-                    r = memory_service.add_memory(
-                        user_id,
-                        fields,
-                        [SourceRef("message", mid)],
-                    )
-
-                    if r.status == "unsupported":
-                        summary["discarded"] += 1
-                        reason = "unsupported"
-                        summary["rejections"][reason] = (
-                            summary["rejections"].get(reason, 0) + 1
-                        )
-                        logger.info(
-                            "候選記憶未通過來源檢查：%s",
-                            r.reason,
-                        )
+                    fields=validate_fields(dict(content=_get(fact,'content'),kind=_get(fact,'kind'),event_time=source_rule(rule,by_id[mid]['timezone'])))
+                    r=memory_service.add_memory(user_id,fields,[SourceRef('message',mid)])
+                    if r.status=='unsupported':
+                        summary['discarded']+=1
+                        summary['rejections']['unsupported']=summary['rejections'].get('unsupported',0)+1
                         continue
-                    summary[
-                        {
-                            "added": "stored",
-                            "duplicate": "duplicates",
-                            "conflict": "reviews",
-                        }[r.status]
-                    ] += 1
-                    counts[mid] += 1
+                    summary[{'added':'stored','duplicate':'duplicates','conflict':'reviews'}[r.status]]+=1
+                    counts[mid]+=1
                 except Exception:
                     failed.add(mid);summary['discarded']+=1;logger.exception('記憶寫入失敗')
         except Exception:

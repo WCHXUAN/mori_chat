@@ -2,8 +2,8 @@
 import json
 import uuid
 from datetime import date, datetime, timezone, timedelta
-from ..database import get_connection, db_day_memories, VersionConflict, day_memories_tx, memory_row
-from ..temporal import local_instant
+from ..database import get_connection, db_day_memories, VersionConflict, day_memories_tx, memory_row, diary_timezone_tx
+from ..temporal import local_instant, message_local
 from ..memory.fingerprint import memories_fingerprint, canonical
 from ..memory.repository import MemoryRepository
 
@@ -19,15 +19,19 @@ class DiaryRepository:
     @staticmethod
     def _day_messages(c, u, day):
         prefixes = [(day + timedelta(days=i)).isoformat() for i in (-1, 0, 1)]
-        rows = c.execute('''SELECT m.id,m.text,m.sent_at FROM messages m
+        rows = c.execute('''SELECT m.id,m.text,m.sent_at,m.local_sent_at,m.timezone FROM messages m
             JOIN users u ON m.user_id=u.id WHERE m.user_id=? AND m.role='user' AND u.is_active=1
             AND substr(m.sent_at,1,10) IN (?,?,?) ORDER BY m.sent_at,m.id''', (u, *prefixes))
-        return [dict(r) for r in rows if local_instant(r['sent_at']).date() == day
+        return [dict(r) for r in rows if date.fromisoformat(message_local(r)[:10]) == day
                 and not r['id'].startswith('U_CORR_')]
 
     def get_day_messages(self, user_id, day):
         with get_connection(self.db_path) as c:
             return self._day_messages(c, user_id, day)
+
+    def timezone_for_day(self,user_id,day=None):
+        with get_connection(self.db_path) as c:
+            return diary_timezone_tx(c,user_id,day)
 
     def get_day_memories(self, user_id, day):
         return db_day_memories(self.db_path, user_id, day.isoformat())
@@ -81,7 +85,7 @@ class DiaryRepository:
 
     def get_linked_messages(self, u, mid):
         with get_connection(self.db_path) as c:
-            return [dict(r) for r in c.execute('''SELECT m.id,m.role,m.text,m.sent_at FROM messages m
+            return [dict(r) for r in c.execute('''SELECT m.id,m.role,m.text,m.sent_at,m.local_sent_at,m.timezone FROM messages m
                 JOIN diary_messages d ON m.id=d.message_id AND m.user_id=d.user_id
                 WHERE d.user_id=? AND d.diary_id=? ORDER BY m.sent_at,m.id''', (u, mid))]
 
@@ -108,8 +112,8 @@ class DiaryRepository:
                 raise VersionConflict('記憶內容已變更，請重試。')
 
     def _verify_messages(self, c, u, day, messages):
-        expected = {m['id']: (m['text'], m['sent_at']) for m in messages}
-        actual = {m['id']: (m['text'], m['sent_at']) for m in self._day_messages(c, u, day)}
+        expected = {m['id']: (m['text'], m['sent_at'], message_local(m), m.get('timezone','Asia/Taipei')) for m in messages}
+        actual = {m['id']: (m['text'], m['sent_at'], message_local(m), m.get('timezone','Asia/Taipei')) for m in self._day_messages(c, u, day)}
         if actual != expected:
             raise VersionConflict('生成或編輯期間聊天資料已變更。')
 
@@ -143,12 +147,12 @@ class DiaryRepository:
                 raise VersionConflict('生成期間記憶內容已變更。')
             if old:
                 self._archive(c, old)
-            c.execute('''INSERT INTO diaries VALUES (?,?,?,?,?,?,0,?,?,?,?)
+            c.execute('''INSERT INTO diaries(diary_id,user_id,entry_date,title,content,revision,needs_refresh,generator,generated_at,updated_at,source_hash,timezone) VALUES (?,?,?,?,?,?,0,?,?,?,?,?)
                 ON CONFLICT(diary_id,user_id) DO UPDATE SET title=excluded.title,content=excluded.content,
                 revision=excluded.revision,needs_refresh=0,generator=excluded.generator,generated_at=excluded.generated_at,
                 updated_at=excluded.updated_at,source_hash=excluded.source_hash''',
                 (mid, u, day.isoformat(), result.title, result.content, expected_revision+1,
-                 result.generator, t, t, actual_hash))
+                 result.generator, t, t, actual_hash, diary_timezone_tx(c,u,day)))
             self._links(c, u, mid, result.memory_ids, result.message_ids)
             return self._read(c, u, 'diary_id', mid)
 
@@ -173,6 +177,16 @@ class DiaryRepository:
             # remains invisible to other transactions until everything succeeds.
             c.execute("UPDATE diaries SET content=?,revision=?,generator='manual',updated_at=?,needs_refresh=0 WHERE user_id=? AND diary_id=?",
                       (content, revision, now(), u, mid))
+            # Stamp all newly inserted memories at transaction time. Update only
+            # the projected rows created by this batch, never existing snapshots.
+            new_ids={p.candidate['id'] for p in plans if p.rejection is None and not p.duplicates}
+            stamp=now()
+            for plan in plans:
+                if plan.candidate['id'] in new_ids: plan.candidate['recorded_at']=stamp
+                for row in plan.current:
+                    if row['id'] in new_ids: row['recorded_at']=stamp
+            for row in context.memories+context.background:
+                if row['id'] in new_ids: row['recorded_at']=stamp
             changes = []
             for op, plan in zip(writes, plans):
                 result = memory_repository.commit_prepared(c, u, plan)

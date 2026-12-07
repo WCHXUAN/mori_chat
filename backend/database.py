@@ -64,6 +64,8 @@ CREATE TABLE IF NOT EXISTS messages (
     role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
     text TEXT NOT NULL,
     sent_at TEXT NOT NULL,
+    local_sent_at TEXT,
+    timezone TEXT NOT NULL DEFAULT 'Asia/Taipei',
     PRIMARY KEY (id, user_id),
     FOREIGN KEY (session_id, user_id)
         REFERENCES conversations(id, user_id) ON DELETE CASCADE,
@@ -191,6 +193,9 @@ CREATE TABLE IF NOT EXISTS event_time (
     day_of_month INTEGER,
     start_date TEXT NOT NULL,
     end_date TEXT,
+    start_at_utc TEXT,
+    end_at_utc TEXT,
+    local_time TEXT,
     timezone TEXT NOT NULL DEFAULT 'Asia/Taipei',
     CHECK (end_date IS NULL OR end_date > start_date),
     CHECK ((frequency IS NULL AND interval_value=1 AND weekdays_json IS NULL AND day_of_month IS NULL AND end_date IS NULL)
@@ -350,6 +355,7 @@ CREATE TABLE IF NOT EXISTS diaries (
  title TEXT NOT NULL, content TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
  needs_refresh INTEGER NOT NULL DEFAULT 0, generator TEXT NOT NULL,
  generated_at TEXT NOT NULL, updated_at TEXT NOT NULL, source_hash TEXT NOT NULL DEFAULT '',
+ timezone TEXT NOT NULL DEFAULT 'Asia/Taipei',
  PRIMARY KEY(diary_id,user_id), UNIQUE(user_id,entry_date),
  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
 );
@@ -407,7 +413,26 @@ def init_db(db_path: str | None = None, *, schema: str | None = None) -> None:
             raise ValueError("本版不支援舊資料庫，請使用新資料庫。")
         _execute_script(conn, AUTH_SCHEMA_SQL)
         _execute_script(conn, SCHEMA_SQL)
+        for table, columns in {'messages': {'local_sent_at':'TEXT', 'timezone':"TEXT NOT NULL DEFAULT 'Asia/Taipei'"}, 'event_time': {'start_at_utc':'TEXT','end_at_utc':'TEXT','local_time':'TEXT'}}.items():
+            for name, decl in columns.items():
+                if name not in _columns(conn, table):
+                    conn.execute(f'ALTER TABLE {table} ADD COLUMN {name} {decl}')
         _execute_script(conn, DIARY_SCHEMA_SQL)
+        if 'timezone' not in _columns(conn,'diaries'):
+            conn.execute("ALTER TABLE diaries ADD COLUMN timezone TEXT NOT NULL DEFAULT 'Asia/Taipei'")
+        from zoneinfo import ZoneInfo
+        from .memory.event_time import normalize_rule
+        # Legacy v2 stored UTC message timestamps and source-local event dates.
+        for row in conn.execute('SELECT id,user_id,sent_at,timezone FROM messages WHERE local_sent_at IS NULL').fetchall():
+            point=datetime.fromisoformat(row['sent_at'])
+            if point.tzinfo is None: point=point.replace(tzinfo=timezone.utc)
+            conn.execute('UPDATE messages SET sent_at=?,local_sent_at=? WHERE id=? AND user_id=?',
+                (point.astimezone(timezone.utc).isoformat(),point.astimezone(ZoneInfo(row['timezone'])).isoformat(),row['id'],row['user_id']))
+        for row in conn.execute('SELECT * FROM event_time WHERE start_at_utc IS NULL').fetchall():
+            rule={k:row[k] for k in ('frequency','interval_value','weekdays_json','day_of_month','start_date','end_date','timezone','local_time')}
+            if rule['weekdays_json'] is not None: rule['weekdays_json']=json.loads(rule['weekdays_json'])
+            rule=normalize_rule(rule)
+            conn.execute('UPDATE event_time SET start_at_utc=?,end_at_utc=? WHERE memory_id=?',(rule['start_at_utc'],rule['end_at_utc'],row['memory_id']))
         if "message_ids" not in {row["name"] for row in conn.execute("PRAGMA table_info(diary_history)")}:
             conn.execute("ALTER TABLE diary_history ADD COLUMN message_ids TEXT NOT NULL DEFAULT '[]'")
         _execute_script(conn, MEMORY_CONFLICT_SCHEMA_SQL)
@@ -502,7 +527,7 @@ def export_snapshot(
 def db_load_chat_messages(db_path: str | None, user_id: str, session_id: str | None):
     with get_connection(db_path) as conn:
         rows = conn.execute(
-            """SELECT m.id, m.session_id, m.role, m.text, m.sent_at
+            """SELECT m.id, m.session_id, m.role, m.text, m.sent_at, m.local_sent_at, m.timezone
                FROM messages AS m
                INNER JOIN users AS u ON u.id = m.user_id
                WHERE m.user_id = ? AND (? IS NULL OR m.session_id = ?) AND u.is_active = 1
@@ -526,7 +551,7 @@ def db_list_chat_sessions(db_path: str, user_id: str) -> list[dict]:
 def db_existing_chat_messages(conn, user_id: str, session_id: str,
                               user_message_id: str, assistant_message_id: str):
     rows = conn.execute(
-        """SELECT m.id, m.session_id, m.role, m.text, m.sent_at
+        """SELECT m.id, m.session_id, m.role, m.text, m.sent_at, m.local_sent_at, m.timezone
            FROM messages AS m
            INNER JOIN users AS u ON u.id = m.user_id
            WHERE m.user_id = ? AND m.session_id = ? AND m.id IN (?, ?)
@@ -545,10 +570,16 @@ def db_find_existing_chat_messages(db_path: str | None, user_id: str, session_id
         )
 
 
+def db_last_user_message(db_path,user_id):
+    with get_connection(db_path) as conn:
+        row=conn.execute("SELECT sent_at,local_sent_at,timezone FROM messages WHERE user_id=? AND role='user' AND id NOT GLOB 'U_CORR_*' ORDER BY sent_at DESC,id DESC LIMIT 1",(user_id,)).fetchone()
+        return dict(row) if row else None
+
+
 def db_recent_chat_messages(db_path: str | None, user_id: str, session_id: str, limit: int = 12):
     with get_connection(db_path) as conn:
         rows = conn.execute(
-            """SELECT m.role, m.text FROM messages AS m
+            """SELECT m.role, m.text, m.sent_at, m.local_sent_at, m.timezone FROM messages AS m
                INNER JOIN users AS u ON u.id = m.user_id
                WHERE m.user_id = ? AND m.session_id = ? AND u.is_active = 1
                  AND m.id NOT GLOB 'U_CORR_*'
@@ -578,8 +609,8 @@ def db_save_chat_turn(db_path: str | None, user_id: str, session_id: str,
         )
         conn.executemany(
             """INSERT INTO messages
-               (id, user_id, session_id, role, text, sent_at)
-               VALUES (:id, :user_id, :session_id, :role, :text, :sent_at)""",
+               (id, user_id, session_id, role, text, sent_at, local_sent_at, timezone)
+               VALUES (:id, :user_id, :session_id, :role, :text, :sent_at, :local_sent_at, :timezone)""",
             messages,
         )
         return db_existing_chat_messages(conn, user_id, session_id, messages[0]["id"], messages[1]["id"])
@@ -589,17 +620,19 @@ def db_save_chat_turn(db_path: str | None, user_id: str, session_id: str,
 
 def _store_event_time(conn,user_id,memory_id,rule):
     if rule is not None:
-        conn.execute("""INSERT INTO event_time(id,user_id,memory_id,frequency,interval_value,weekdays_json,day_of_month,start_date,end_date,timezone) VALUES (?,?,?,?,?,?,?,?,?,?)""",
-            (uuid.uuid4().hex,user_id,memory_id,rule['frequency'],rule['interval_value'],json.dumps(rule['weekdays_json']) if rule['weekdays_json'] is not None else None,rule['day_of_month'],rule['start_date'],rule['end_date'],rule['timezone']))
+        conn.execute("""INSERT INTO event_time(id,user_id,memory_id,frequency,interval_value,weekdays_json,day_of_month,start_date,end_date,timezone,start_at_utc,end_at_utc,local_time) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (uuid.uuid4().hex,user_id,memory_id,rule['frequency'],rule['interval_value'],json.dumps(rule['weekdays_json']) if rule['weekdays_json'] is not None else None,rule['day_of_month'],rule['start_date'],rule['end_date'],rule['timezone'],rule['start_at_utc'],rule['end_at_utc'],rule['local_time']))
 
 def memory_row(conn,row):
     if row is None: return None
     m=dict(row)
     r=conn.execute('SELECT * FROM event_time WHERE user_id=? AND memory_id=?',(m['user_id'],m['id'])).fetchone()
     if r:
-        rule={k:r[k] for k in ('frequency','interval_value','weekdays_json','day_of_month','start_date','end_date','timezone')}
+        rule={k:r[k] for k in ('frequency','interval_value','weekdays_json','day_of_month','start_date','end_date','timezone','local_time','start_at_utc','end_at_utc')}
         if rule['weekdays_json'] is not None: rule['weekdays_json']=json.loads(rule['weekdays_json'])
-        m['event_time']=rule
+        from .memory.event_time import normalize_rule
+        m['event_time']=normalize_rule(rule)
+        # Persisted UTC bounds were validated against the original local rule.
     else: m['event_time']=None
     return m
 
@@ -607,8 +640,10 @@ def _insert_memory(conn, user_id: str, memory: dict, search_record: dict, source
     """呼叫端先驗證所有權並開啟交易，記憶、索引及來源一併保存。"""
     from .memory.event_time import validate_fields
     fields=validate_fields({k:memory[k] for k in ('content','kind','event_time') if k in memory})
+    recorded=datetime.fromisoformat(memory['recorded_at'])
+    if recorded.tzinfo is None: raise ValueError('recorded_at 必須包含時區。')
     conn.execute("INSERT INTO memories(id,user_id,logical_id,version,content,kind,status,recorded_at) VALUES (?,?,?,?,?,?,?,?)",
-        (memory['id'],user_id,memory['logical_id'],memory.get('version',1),fields['content'],fields['kind'],memory.get('status','current'),memory['recorded_at']))
+        (memory['id'],user_id,memory['logical_id'],memory.get('version',1),fields['content'],fields['kind'],memory.get('status','current'),recorded.astimezone(timezone.utc).isoformat()))
     for src in sources or []:
         conn.execute(
             "INSERT OR IGNORE INTO memory_sources (user_id, memory_id, message_id, quote) "
@@ -787,7 +822,7 @@ def db_pending_user_messages(db_path: str | None, user_id: str, limit: int = 200
             return []
         source_filter = "" if message_ids is None else f"AND m.id IN ({','.join('?' for _ in message_ids)})"
         rows = conn.execute(
-            f"""SELECT m.id, m.session_id, m.text, m.sent_at, COALESCE(f.attempts,0) AS attempts
+            f"""SELECT m.id, m.session_id, m.text, m.sent_at, m.local_sent_at, m.timezone, COALESCE(f.attempts,0) AS attempts
                FROM messages AS m
                INNER JOIN users AS u ON u.id = m.user_id
                LEFT JOIN extraction_failures f ON f.user_id=m.user_id AND f.message_id=m.id
@@ -805,12 +840,13 @@ def db_pending_user_messages(db_path: str | None, user_id: str, limit: int = 200
 def db_extraction_context(db_path: str, user_id: str, message: dict, *, with_ids=False) -> list:
     with get_connection(db_path) as conn:
         rows = conn.execute(
-            """SELECT id,text FROM messages WHERE user_id=? AND session_id=?
+            """SELECT id,text,sent_at,local_sent_at,timezone FROM messages WHERE user_id=? AND session_id=?
                AND (sent_at<? OR (sent_at=? AND rowid<(SELECT rowid FROM messages WHERE user_id=? AND id=?)))
                AND role='user' AND id NOT GLOB 'U_CORR_*' ORDER BY sent_at DESC,rowid DESC LIMIT 4""",
             (user_id, message["session_id"], message["sent_at"],
              message["sent_at"], user_id, message["id"])).fetchall()
-    return [dict(row) for row in reversed(rows)] if with_ids else [row["text"][:220] for row in reversed(rows)]
+    from .temporal import message_local
+    return [dict(row) for row in reversed(rows)] if with_ids else [f"[{message_local(row)}｜{row['timezone']}] {row['text'][:220]}" for row in reversed(rows)]
 
 
 def db_users_with_pending_messages(db_path: str | None):
@@ -880,7 +916,7 @@ def db_list_memories(db_path: str | None, user_id: str) -> list[dict]:
             return []
         sources = conn.execute(
             """SELECT ms.memory_id, ms.message_id, ms.quote,
-                      msg.role, msg.text AS message_text, msg.sent_at
+                      msg.role, msg.text AS message_text, msg.sent_at, msg.local_sent_at, msg.timezone
                FROM memory_sources AS ms
                INNER JOIN messages AS msg
                  ON msg.id = ms.message_id AND msg.user_id = ms.user_id
@@ -908,17 +944,17 @@ def db_add_memory_source(db_path: str | None, user_id: str, memory_id: str,
         )
 
 
-def db_record_tool_source(db_path: str, user_id: str, text: str, sent_at: str) -> str:
+def db_record_tool_source(db_path: str, user_id: str, text: str, sent_at: str, local_sent_at=None, timezone_name="Asia/Taipei") -> str:
     """記錄聊天代理收到的使用者原話，讓重試能重用同一條來源。"""
     session_id = f"{user_id}:tool-sources"
-    day = local_instant(sent_at).date().isoformat()
+    day = (local_sent_at or local_instant(sent_at).isoformat())[:10]
     digest = hashlib.sha256(f"{user_id}\0{day}\0{text}".encode()).hexdigest()
     message_id = "U_CORR_TOOL_" + digest
     with get_connection(db_path) as conn:
         conn.execute("INSERT OR IGNORE INTO conversations(id,user_id,started_at) VALUES (?,?,?)",
                      (session_id, user_id, sent_at))
-        conn.execute("INSERT OR IGNORE INTO messages(id,user_id,session_id,role,text,sent_at) VALUES (?,?,?,'user',?,?)",
-                     (message_id, user_id, session_id, text, sent_at))
+        conn.execute("INSERT OR IGNORE INTO messages(id,user_id,session_id,role,text,sent_at,local_sent_at,timezone) VALUES (?,?,?,'user',?,?,?,?)",
+                     (message_id, user_id, session_id, text, sent_at, local_sent_at, timezone_name))
     return message_id
 
 
@@ -1026,10 +1062,25 @@ def db_update_memory_embedding(db_path: str | None, user_id: str, memory_id: str
 # 日記：沿用 notes / note_claims，所有來源統一存於 claim_sources
 # ---------------------------------------------------------------------
 
+def diary_timezone_tx(conn,user_id,day=None):
+    day=day.isoformat() if hasattr(day,'isoformat') else day
+    if day:
+        row=conn.execute('SELECT timezone FROM diaries WHERE user_id=? AND entry_date=?',(user_id,day)).fetchone()
+        if row: return row['timezone']
+    sql="SELECT timezone FROM messages WHERE user_id=? AND role='user' AND id NOT GLOB 'U_CORR_*'"
+    args=[user_id]
+    if day:
+        sql+=" AND COALESCE(substr(local_sent_at,1,10),date(sent_at,'+8 hours'))<=?"
+        args.append(day)
+    row=conn.execute(sql+' ORDER BY sent_at DESC,id DESC LIMIT 1',args).fetchone()
+    return row['timezone'] if row else 'Asia/Taipei'
+
+
 def day_memories_tx(conn,user_id,day):
     from .memory.event_time import matches_day
     rows=[memory_row(conn,r) for r in conn.execute("SELECT m.* FROM memories m JOIN users u ON u.id=m.user_id WHERE m.user_id=? AND u.is_active=1 AND m.status='current' AND m.kind='event' ORDER BY m.recorded_at,m.id",(user_id,))]
-    return [m for m in rows if matches_day(m['event_time'],day)]
+    zone=diary_timezone_tx(conn,user_id,day)
+    return [m for m in rows if matches_day(m['event_time'],day,zone)]
 
 def db_day_memories(db_path,user_id,day):
     with get_connection(db_path) as conn:
@@ -1043,7 +1094,7 @@ def db_user_messages_by_date_prefix(db_path: str | None, user_id: str, prefixes:
     marks = ",".join("?" for _ in prefixes)
     with get_connection(db_path) as conn:
         rows = conn.execute(
-            f"""SELECT m.id, m.text, m.sent_at FROM messages AS m
+            f"""SELECT m.id, m.text, m.sent_at, m.local_sent_at, m.timezone FROM messages AS m
                 INNER JOIN users AS u ON u.id = m.user_id
                 WHERE m.user_id = ? AND m.role = 'user' AND u.is_active = 1
                   AND substr(m.sent_at, 1, 10) IN ({marks})
@@ -1056,12 +1107,13 @@ def db_user_messages_by_date_prefix(db_path: str | None, user_id: str, prefixes:
 def db_user_message_times(db_path: str | None, user_id: str):
     with get_connection(db_path) as conn:
         rows = conn.execute(
-            """SELECT m.sent_at FROM messages AS m
+            """SELECT m.sent_at, m.local_sent_at FROM messages AS m
                INNER JOIN users AS u ON u.id = m.user_id
                WHERE m.user_id = ? AND m.role = 'user' AND u.is_active = 1""",
             (user_id,),
         ).fetchall()
-        return [r["sent_at"] for r in rows]
+        from .temporal import message_local
+        return [message_local(r) for r in rows]
 
 
 def db_get_memories_by_ids(db_path: str | None, user_id: str, ids: list[str]):
@@ -1081,7 +1133,7 @@ def db_get_messages_by_ids(db_path: str | None, user_id: str, ids: list[str]):
     marks = ",".join("?" for _ in ids)
     with get_connection(db_path) as conn:
         rows = conn.execute(
-            f"SELECT id, role, text, sent_at FROM messages WHERE user_id = ? AND id IN ({marks})",
+            f"SELECT id, role, text, sent_at, local_sent_at, timezone FROM messages WHERE user_id = ? AND id IN ({marks})",
             (user_id, *ids),
         ).fetchall()
         return [dict(r) for r in rows]
