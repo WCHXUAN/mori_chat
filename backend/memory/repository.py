@@ -42,7 +42,7 @@ class MemoryRepository:
 
     @staticmethod
     def _current(c,u):
-        return [memory_row(c,r) for r in c.execute("SELECT m.*,s.embedding_model,s.dimension,s.vector_json FROM memories m LEFT JOIN memory_search s ON m.user_id=s.user_id AND m.id=s.memory_id WHERE m.user_id=? AND m.status='current' ORDER BY m.id",(u,))]
+        return [memory_row(c,r) for r in c.execute("SELECT m.*,s.embedding_model,s.dimension,s.vector_json,(SELECT MAX(v.version) FROM memories v WHERE v.user_id=m.user_id AND v.logical_id=m.logical_id) AS latest_version FROM memories m LEFT JOIN memory_search s ON m.user_id=s.user_id AND m.id=s.memory_id WHERE m.user_id=? AND m.status='current' ORDER BY m.id",(u,))]
 
     def snapshot(self,u,refs):
         with get_connection(self.db_path) as c:
@@ -62,11 +62,11 @@ class MemoryRepository:
             if e['kind']=='diary':
                 c.execute('INSERT OR IGNORE INTO memory_diary_sources VALUES (?,?,?,?)',(u,m['id'],e['id'],e['revision']))
 
-    def commit_add(self,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question):
+    def commit_add(self,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question,replacements=None):
         with get_connection(self.db_path) as c:
             c.execute('BEGIN IMMEDIATE')
             m=dict(m,recorded_at=now())
-            return self._commit_add(c,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question)
+            return self._commit_add(c,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question,replacements)
 
     @staticmethod
     def _attach_evidence(c,u,mid,evidence):
@@ -76,8 +76,27 @@ class MemoryRepository:
             elif e['kind']=='diary':
                 c.execute('INSERT OR IGNORE INTO memory_diary_sources VALUES (?,?,?,?)',(u,mid,e['id'],e['revision']))
 
-    def _commit_add(self,c,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question):
+    def _commit_add(self,c,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question,replacements=None,exclude_diary_id=None):
         self._verify(c,u,refs,sources,current)
+        if replacements:
+            if duplicates or conflicts or len(replacements)!=1:
+                raise MemoryValidationError('自動修改計畫不一致。')
+            mid,decision=next(iter(replacements.items()))
+            old=next((r for r in current if r['id']==mid),None)
+            action=decision['decision']
+            if not old or action not in ('corrected','updated') or m['logical_id']!=old['logical_id'] or m['version']!=old.get('latest_version',old['version'])+1:
+                raise VersionConflict('自動修改的目標或版本不一致。')
+            if action=='updated' and not (old['kind']==m['kind']=='status'):
+                raise MemoryValidationError('狀態更新僅適用 status。')
+            i,q=decision['source_index'],decision['quote']
+            if not 0<=i<len(sources) or not q.strip() or q not in sources[i]['text']:
+                raise MemoryValidationError('修改缺少來源支持。')
+            # Preserve the original version and its sources.
+            c.execute('UPDATE memories SET status=? WHERE user_id=? AND id=?',('corrected' if action=='corrected' else 'historical',u,mid))
+            self._store(c,u,m,search,[*evidence,dict(sources[i],quote=q)])
+            if action=='corrected': self._move_diary_links(c,u,[mid],m['id'],exclude_diary_id=exclude_diary_id)
+            c.execute('INSERT INTO revisions VALUES (?,?,?,?,?,?)',(u,new_id('AUTO_'),json.dumps(old,ensure_ascii=False),json.dumps({'memory_id':m['id'],'decision':decision},ensure_ascii=False),'memory_auto_'+action,now()))
+            return AddMemoryResult(action,m['id'],reason=decision['reason'])
         if duplicates and not conflicts:
             self._attach_evidence(c,u,duplicates[0],evidence)
             return AddMemoryResult('duplicate',duplicates[0])
@@ -106,13 +125,13 @@ class MemoryRepository:
         return AddMemoryResult('added',m['id'])
 
 
-    def commit_prepared(self,c,u,plan):
+    def commit_prepared(self,c,u,plan,*,exclude_diary_id=None):
         """Commit a prepared addition in a caller-owned transaction; no network calls."""
         if plan.rejection is not None:
             self._verify(c,u,plan.refs,plan.sources,plan.current)
             return AddMemoryResult('unsupported',reason=plan.rejection)
         return self._commit_add(c,u,plan.refs,plan.sources,plan.current,plan.candidate,
-                                plan.search,plan.evidence,plan.duplicates,plan.conflicts,plan.question)
+                                plan.search,plan.evidence,plan.duplicates,plan.conflicts,plan.question,plan.replacements,exclude_diary_id)
 
     @staticmethod
     def _review(c,u,rid):
@@ -172,7 +191,7 @@ class MemoryRepository:
             return after
 
     @staticmethod
-    def _move_diary_links(c,u,old_ids,new):
+    def _move_diary_links(c,u,old_ids,new,*,exclude_diary_id=None):
         # Archive the original links exactly once per affected diary. Its
         # source_hash remains the generation baseline; never refresh it here.
         if not old_ids: return
@@ -180,6 +199,7 @@ class MemoryRepository:
         affected=c.execute(f'SELECT DISTINCT diary_id FROM diary_memories WHERE user_id=? AND memory_id IN ({placeholders})',(u,*old_ids)).fetchall()
         for row in affected:
             did=row['diary_id']
+            if did==exclude_diary_id: continue
             d=c.execute('SELECT * FROM diaries WHERE user_id=? AND diary_id=?',(u,did)).fetchone()
             mids=[r[0] for r in c.execute('SELECT memory_id FROM diary_memories WHERE user_id=? AND diary_id=? ORDER BY memory_id',(u,did))]
             message_ids=[r[0] for r in c.execute('SELECT message_id FROM diary_messages WHERE user_id=? AND diary_id=? ORDER BY message_id',(u,did))]

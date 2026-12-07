@@ -119,7 +119,7 @@ window.MoriProduct = (() => {
         report('正在分析日記修改並同步記憶…');
         const result = await api('/api/diary/save', {diary_id:data.diary_id, content:input.value, revision:data.revision});
         await showDiary(day,false);
-        report('已儲存。' + (result.memory_changes || []).map(x => '\n' + ({added:'新增記憶',duplicate:'重用既有記憶',conflict:'衝突待確認',unsupported:'未寫入記憶',unlinked:'解除關聯',linked:'建立關聯'}[x.status] || x.action) + '：' + x.reason).join(''));
+        report('已儲存。' + (result.memory_changes || []).map(x => '\n' + ({added:'新增記憶',corrected:'修正記憶',updated:'更新記憶',duplicate:'重用既有記憶',conflict:'衝突待確認',unsupported:'未寫入記憶',unlinked:'解除關聯',linked:'建立關聯'}[x.status] || x.action) + '：' + x.reason).join(''));
       } finally { input.disabled = false; }
     }), button('取消編輯', () => { if (!dirty() || window.confirm('捨棄未儲存的編輯？')) { diaryFields=null; holder.replaceChildren(); } }));
     form.append(element('p','儲存時 AI 將驗證新增記憶及重新辨識來源；衝突待確認，省略文字不代表刪除記憶。','text-sm text-neutral-600'),input,actions);

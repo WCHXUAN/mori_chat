@@ -84,7 +84,7 @@ def merge_candidate(db_path,user_id,cand,*,memory_service=None):
     from .models import SourceRef
     if memory_service is None: raise PipelineUnavailable('請使用 MemoryService。')
     result=memory_service.add_memory(user_id,{k:cand[k] for k in ('content','kind','event_time') if k in cand},[SourceRef('message',cand['message_id'])])
-    return {'added':'stored','duplicate':'duplicate','conflict':'review_conflict','unsupported':'unsupported'}[result.status]
+    return {'added':'stored','corrected':'stored','updated':'stored','duplicate':'duplicate','conflict':'review_conflict','unsupported':'unsupported'}[result.status]
 
 def _default_extractor() -> Callable[[str], Any]:
     try:
@@ -186,7 +186,7 @@ def _run_extraction_batch(db_path,user_id,extractor,*,retry=False,message_ids=No
                         summary['discarded']+=1
                         summary['rejections']['unsupported']=summary['rejections'].get('unsupported',0)+1
                         continue
-                    summary[{'added':'stored','duplicate':'duplicates','conflict':'reviews'}[r.status]]+=1
+                    summary[{'added':'stored','corrected':'stored','updated':'stored','duplicate':'duplicates','conflict':'reviews'}[r.status]]+=1
                     counts[mid]+=1
                 except Exception:
                     failed.add(mid);summary['discarded']+=1;logger.exception('記憶寫入失敗')

@@ -19,19 +19,22 @@ class MemoryService:
         from .event_time import validate_fields
         return dict(validate_fields(fields),id=new_id('MEM_'),logical_id=new_id('LOG_'),recorded_at=now(),status='current')
 
-    def _prepare_add(self, fields, refs, raw, current, *, conflict_with=None):
+    def _prepare_add(self, fields, refs, raw, current, *, conflict_with=None, before_content=None):
         m=self._candidate(fields)
         supported,reason,evidence=self.checker.check(m,raw)
         if not supported:
             return PreparedMemoryAdd(m,refs,raw,current,None,[],[],[],rejection=reason)
         search=self.embed(m)
-        duplicates,conflicts,question=self.detector.detect(m,search,current)
-        if conflict_with is not None and conflict_with not in conflicts:
+        duplicates,conflicts,replacements,question=self.detector.classify(m,search,current,sources=raw,conflict_with=conflict_with,before_content=before_content)
+        if conflict_with is not None and conflict_with not in conflicts and conflict_with not in replacements:
             # An explicit diary correction must not silently become an independent
             # current memory if the intended predecessor was missed by Top-5/LLM.
             return PreparedMemoryAdd(m,refs,raw,current,None,[],[],[],
                                      rejection='未確認與指定舊記憶的衝突，未寫入記憶。')
-        return PreparedMemoryAdd(m,refs,raw,current,search,evidence,duplicates,conflicts,question)
+        if replacements:
+            old=next(r for r in current if r['id'] in replacements)
+            m.update(logical_id=old['logical_id'],version=old.get('latest_version',old['version'])+1)
+        return PreparedMemoryAdd(m,refs,raw,current,search,evidence,duplicates,conflicts,question,replacements=replacements)
 
     def add_memory(self,user_id,fields,sources):
         refs=tuple(sources)
@@ -40,9 +43,9 @@ class MemoryService:
         if plan.rejection is not None:
             return AddMemoryResult('unsupported',reason=plan.rejection)
         return self.repository.commit_add(user_id,refs,raw,current,plan.candidate,plan.search,
-                                          plan.evidence,plan.duplicates,plan.conflicts,plan.question)
+                                          plan.evidence,plan.duplicates,plan.conflicts,plan.question,plan.replacements)
 
-    def prepare_diary_additions(self,user_id,diary_id,revision,day,content,entries,*,timezone_name="Asia/Taipei"):
+    def prepare_diary_additions(self,user_id,diary_id,revision,day,content,entries,*,timezone_name="Asia/Taipei",before_content=None):
         """Plan writes against the proposed manual diary version, outside a write transaction.
 
         Each entry has fields and optionally conflict_with. The future source is
@@ -55,14 +58,15 @@ class MemoryService:
         plans=[]
         for entry in entries:
             plan=self._prepare_add(entry['fields'],refs,raw,current,
-                                   conflict_with=entry.get('conflict_with'))
+                                   conflict_with=entry.get('conflict_with'),before_content=before_content)
             plans.append(plan)
             if plan.rejection is None and not plan.duplicates and not plan.conflicts:
                 # The exact row shape of MemoryRepository._current after _insert_memory.
                 m=dict(plan.candidate)
-                m.update(user_id=user_id,version=1)
+                m.update(user_id=user_id,version=m.get("version",1))
+                m["latest_version"]=m["version"]
                 m.update({k:plan.search[k] for k in ('embedding_model','dimension','vector_json')})
-                current=sorted([*current,m],key=lambda r:r['id'])
+                current=sorted([*(dict(r,latest_version=m['version']) if r['logical_id']==m['logical_id'] else r for r in current if r['id'] not in plan.replacements),m],key=lambda r:r['id'])
         return plans,current
 
     def list_open_reviews(self,user_id): return self.repository.list_reviews(user_id)

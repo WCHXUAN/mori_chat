@@ -189,7 +189,7 @@ class DiaryRepository:
                 if row['id'] in new_ids: row['recorded_at']=stamp
             changes = []
             for op, plan in zip(writes, plans):
-                result = memory_repository.commit_prepared(c, u, plan)
+                result = memory_repository.commit_prepared(c, u, plan, exclude_diary_id=mid)
                 changes.append(dict(action=op['action'], memory_id=op.get('memory_id'),
                                     new_memory_id=result.memory_id, reason=result.reason or op['reason'],
                                     status=result.status, review_id=result.review_id))

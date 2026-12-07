@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 @dataclass(frozen=True)
@@ -9,7 +9,7 @@ class SourceRef:
 
 @dataclass(frozen=True)
 class AddMemoryResult:
-    status: Literal['added','duplicate','conflict','unsupported']
+    status: Literal['added','duplicate','conflict','unsupported','corrected','updated']
     memory_id: str | None = None
     review_id: str | None = None
     reason: str = ''
@@ -30,3 +30,5 @@ class PreparedMemoryAdd:
     conflicts: list[str]
     question: str = ''
     rejection: str | None = None
+
+    replacements: dict = field(default_factory=dict)

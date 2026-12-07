@@ -97,7 +97,7 @@ class DiaryService:
         ops = self.editor.analyze(old, linked, related, new_content)
         writes = [op for op in ops if 'fields' in op]
         plans, projected = self.memory_service.prepare_diary_additions(
-            user_id, diary_id, old['revision']+1, old['entry_date'], new_content, writes, timezone_name=old['timezone'])
+            user_id, diary_id, old['revision']+1, old['entry_date'], new_content, writes, timezone_name=old['timezone'],before_content=old['content'])
 
         # Only a current/historical memory may support a final diary. New
         # unresolved candidates stay pending, and explicitly contradicted old
@@ -108,7 +108,9 @@ class DiaryService:
         for plan in plans:
             if plan.rejection is None and not plan.conflicts:
                 mid = plan.duplicates[0] if plan.duplicates else plan.candidate['id']
-                new_candidates.append(projected_by_id[mid])
+                if mid in projected_by_id: new_candidates.append(projected_by_id[mid])
+
+        excluded |= {mid for plan in plans for mid in plan.replacements}
 
         def usable(rows):
             return [m for m in rows if m['id'] not in excluded and m['status'] in ('current', 'historical')]
