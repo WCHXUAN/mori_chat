@@ -109,7 +109,8 @@ def write_memory(db_path,user_id,content,kind,event_time=None,*,source_text,memo
     if memory_service is None: raise ValueError('缺少 MemoryService。')
     explicit=re.search(r'(?:請|幫我|替我)\s*(?:記住|記下|記錄|保存|儲存|存下)',source_text)
     negated=re.search(r'(?:不要|不用|不必|別|請勿).{0,8}(?:記住|記下|記錄|保存|儲存|存下)',source_text)
-    if not explicit or negated: raise ValueError('只有使用者明確要求記住時才能寫入。')
+    if negated:
+        raise ValueError('使用者拒絕紀錄記憶。')
     from .memory.event_time import validate_fields, source_rule
     from .temporal import chat_clock
     utc, local, zone=chat_clock(local_sent_at,timezone_name)
