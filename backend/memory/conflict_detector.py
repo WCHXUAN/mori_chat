@@ -7,17 +7,29 @@ from .fingerprint import canonical
 class ConflictDetector:
     def __init__(self, complete): self.complete=complete
 
-    def classify(self, candidate, search, current, *, sources=(), conflict_with=None, before_content=None):
+    @staticmethod
+    def shortlist(search, current, conflict_with=None):
         top=rank_vectors(search,current,top_k=5,strict=True)
         # An explicitly named diary predecessor must be examined even outside Top-5.
         if conflict_with and conflict_with not in {r['id'] for r in top}:
             target=next((r for r in current if r['id']==conflict_with),None)
             if target is not None: top=[*top[:4],target]
+        return top
+
+    @staticmethod
+    def payload(candidate, top, sources, conflict_with, before_content):
+        return {'candidate':canonical(candidate),'candidates':[dict(canonical(r),id=r['id']) for r in top],
+                'sources':list(sources),'conflict_with':conflict_with,'before_content':before_content}
+
+    def classify(self, candidate, search, current, *, sources=(), conflict_with=None, before_content=None):
+        top=self.shortlist(search,current,conflict_with)
         if not top: return [], [], {}, ''
+        obj=model_json(self.complete,CONFLICT_SYSTEM_PROMPT,self.payload(candidate,top,sources,conflict_with,before_content))
+        return self.validate(obj,candidate,top,sources)
+
+    @staticmethod
+    def validate(obj,candidate,top,sources):
         rows={r['id']:r for r in top}
-        obj=model_json(self.complete,CONFLICT_SYSTEM_PROMPT,{
-            'candidate':canonical(candidate),'candidates':[dict(canonical(r),id=r['id']) for r in top],
-            'sources':list(sources),'conflict_with':conflict_with,'before_content':before_content})
         comparisons=obj.get('comparisons'); seen=set(); duplicates=[]; conflicts=[]; replacements={}
         if not isinstance(comparisons,list): raise MemoryValidationError('衝突判斷格式錯誤。')
         for item in comparisons:

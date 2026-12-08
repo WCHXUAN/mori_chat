@@ -17,7 +17,7 @@ from backend.temporal import TAIPEI
 from backend.memory.service import MemoryService
 from backend.memory.repository import MemoryRepository
 from backend.memory.models import SourceRef
-from backend.memory.prompts import SOURCE_SYSTEM_PROMPT, CONFLICT_SYSTEM_PROMPT
+from backend.memory.prompts import EVALUATOR_SYSTEM_PROMPT, SOURCE_SYSTEM_PROMPT, CONFLICT_SYSTEM_PROMPT
 from backend.diary.prompts import SYSTEM_PROMPT, SOURCE_MATCH_SYSTEM_PROMPT, EDIT_SYSTEM_PROMPT
 
 
@@ -38,11 +38,16 @@ def main():
             with client.open(req,timeout=10) as res: return json.load(res)
         def complete(system,user,**kw):
             data=json.loads(user)
-            if system==SOURCE_SYSTEM_PROMPT:
+            if system in (SOURCE_SYSTEM_PROMPT,EVALUATOR_SYSTEM_PROMPT):
                 value=data['candidate']['content']; evidence=[dict(source_index=i,quote=value) for i,s in enumerate(data['sources']) if value in s['text']]
-                return json.dumps(dict(supported=bool(evidence),reason='固定驗證',evidence=evidence))
-            if system==CONFLICT_SYSTEM_PROMPT:
-                return json.dumps(dict(comparisons=[dict(memory_id=m['id'],relation='conflict',reason='固定判定') for m in data['candidates']],question='哪一筆正確？'))
+                source_result=dict(supported=bool(evidence),reason='固定驗證',evidence=evidence)
+                if system==SOURCE_SYSTEM_PROMPT or not source_result['supported']:
+                    return json.dumps(source_result)
+            if system in (CONFLICT_SYSTEM_PROMPT,EVALUATOR_SYSTEM_PROMPT):
+                conflict_result=dict(comparisons=[dict(memory_id=m['id'],relation='conflict',reason='固定判定') for m in data['candidates']],question='哪一筆正確？')
+                if system==EVALUATOR_SYSTEM_PROMPT:
+                    conflict_result.update(source_result)
+                return json.dumps(conflict_result)
             if system==SYSTEM_PROMPT:
                 return json.dumps(dict(title='午餐',content='午餐吃麵。'))
             if system==EDIT_SYSTEM_PROMPT:

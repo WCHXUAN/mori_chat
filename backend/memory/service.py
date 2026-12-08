@@ -1,7 +1,7 @@
 """Public entry point for cross-module memory writes."""
 from .models import SourceRef, AddMemoryResult, MemoryValidationError, PreparedMemoryAdd
 from .repository import MemoryRepository, new_id, now
-from .source_checker import SourceChecker
+from .evaluator import MemoryEvaluator
 from .conflict_detector import ConflictDetector
 from .conflict_resolver import ConflictResolver
 from .pipeline import make_search_record
@@ -9,7 +9,7 @@ from .pipeline import make_search_record
 class MemoryService:
     def __init__(self, repository, complete, *, embed=make_search_record):
         self.repository=repository
-        self.checker=SourceChecker(complete)
+        self.evaluator=MemoryEvaluator(complete)
         self.detector=ConflictDetector(complete)
         self.resolver=ConflictResolver(repository)
         self.embed=embed
@@ -21,11 +21,12 @@ class MemoryService:
 
     def _prepare_add(self, fields, refs, raw, current, *, conflict_with=None, before_content=None):
         m=self._candidate(fields)
-        supported,reason,evidence=self.checker.check(m,raw)
+        if not raw: raise MemoryValidationError('至少需要一個來源。')
+        search=self.embed(m)
+        supported,reason,evidence,duplicates,conflicts,replacements,question=self.evaluator.evaluate(
+            m,search,current,raw,conflict_with=conflict_with,before_content=before_content)
         if not supported:
             return PreparedMemoryAdd(m,refs,raw,current,None,[],[],[],rejection=reason)
-        search=self.embed(m)
-        duplicates,conflicts,replacements,question=self.detector.classify(m,search,current,sources=raw,conflict_with=conflict_with,before_content=before_content)
         if conflict_with is not None and conflict_with not in conflicts and conflict_with not in replacements:
             # An explicit diary correction must not silently become an independent
             # current memory if the intended predecessor was missed by Top-5/LLM.
@@ -89,9 +90,10 @@ class MemoryService:
             raise MemoryValidationError('必須為每筆衝突成員指定 corrected 或 updated。')
         m=self._candidate(fields); refs=tuple(sources)
         raw,current=self.repository.snapshot(user_id,refs)
-        supported,reason,evidence=self.checker.check(m,raw)
-        if not supported: raise MemoryValidationError('新記憶未獲來源支持：'+reason)
+        if not raw: raise MemoryValidationError('至少需要一個來源。')
         search=self.embed(m)
-        duplicate,conflict,_=self.detector.detect(m,search,[r for r in current if r['id'] not in members])
-        if duplicate or conflict: raise MemoryValidationError('新記憶與衝突範圍外的記憶重複或衝突，請先處理。')
+        supported,reason,evidence,duplicate,conflict,replacements,_=self.evaluator.evaluate(
+            m,search,[r for r in current if r['id'] not in members],raw)
+        if not supported: raise MemoryValidationError('新記憶未獲來源支持：'+reason)
+        if duplicate or conflict or replacements: raise MemoryValidationError('新記憶與衝突範圍外的記憶重複或衝突，請先處理。')
         return self.repository.commit_resolution(user_id,review,m['id'],decisions,new=m,search=search,evidence=evidence,refs=refs,sources=raw,current=current)

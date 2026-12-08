@@ -7,7 +7,7 @@ from backend.database import init_db,get_connection,db_list_memories,db_day_memo
 from backend.memory.service import MemoryService
 from backend.memory.repository import MemoryRepository
 from backend.memory.models import SourceRef,MemoryValidationError
-from backend.memory.prompts import SOURCE_SYSTEM_PROMPT,CONFLICT_SYSTEM_PROMPT
+from backend.memory.prompts import EVALUATOR_SYSTEM_PROMPT, SOURCE_SYSTEM_PROMPT,CONFLICT_SYSTEM_PROMPT
 from backend.memory.conflict_detector import ConflictDetector
 from backend.memory.source_checker import SourceChecker
 from backend.memory.fingerprint import memories_fingerprint
@@ -23,10 +23,12 @@ def fields(value, relation='午餐', valid_from='2026-12-04'):
 
 def complete(system,user,**kwargs):
     p=json.loads(user)
-    if system==SOURCE_SYSTEM_PROMPT:
+    if system in (SOURCE_SYSTEM_PROMPT,EVALUATOR_SYSTEM_PROMPT):
         v=p['candidate']['content']; evidence=[{'source_index':i,'quote':v} for i,s in enumerate(p['sources']) if v in s['text']]
-        return json.dumps(dict(supported=bool(evidence),reason='固定引文驗證',evidence=evidence))
-    assert system==CONFLICT_SYSTEM_PROMPT
+        source_result=dict(supported=bool(evidence),reason='固定引文驗證',evidence=evidence)
+        if system==SOURCE_SYSTEM_PROMPT or not source_result['supported']:
+            return json.dumps(source_result)
+    assert system in (CONFLICT_SYSTEM_PROMPT,EVALUATOR_SYSTEM_PROMPT)
     c=p['candidate']; rows=[]
     for r in p['candidates']:
         if r['kind']!=c['kind']: rel='independent'
@@ -34,7 +36,10 @@ def complete(system,user,**kwargs):
         else: rel='conflict'
         rows.append(dict(memory_id=r['id'],relation=rel,reason='固定語意分類'))
     assert len(rows)<=5
-    return json.dumps(dict(comparisons=rows,question='請問哪個記憶正確？'))
+    conflict_result=dict(comparisons=rows,question='請問哪個記憶正確？')
+    if system==EVALUATOR_SYSTEM_PROMPT:
+        conflict_result.update(source_result)
+    return json.dumps(conflict_result)
 
 def verify_components():
     rows=[]
@@ -65,7 +70,11 @@ def main():
             c.execute('INSERT INTO conversations VALUES (?,?,?)',('S',U,T))
             for i,text in enumerate(['咖哩飯','牛肉麵','義大利麵','茶','咖啡','果汁','2026-12-05改喝果汁'],1):
                 c.execute('INSERT INTO messages(id,user_id,session_id,role,text,sent_at) VALUES (?,?,?,?,?,?)',(str(i),U,'S','user',text,T))
-        repo=MemoryRepository(db); svc=MemoryService(repo,complete); diary=DiaryRepository(db)
+        calls=[]
+        def counted_complete(system,user,**kw):
+            calls.append(system)
+            return complete(system,user,**kw)
+        repo=MemoryRepository(db); svc=MemoryService(repo,counted_complete); diary=DiaryRepository(db)
         def add(v,i,relation='午餐',valid_from='2026-12-04'):
             r=svc.add_memory(U,fields(v,relation,valid_from),[SourceRef('message',str(i))]); print(v,r.status,r.memory_id,r.review_id);return r
         def rows():
@@ -97,7 +106,9 @@ def main():
             raise AssertionError('Unsupported resolution accepted')
         except MemoryValidationError:pass
         assert svc.get_review(U,coffee.review_id)['status']=='open'
+        before_calls=len(calls)
         res=svc.resolve_with_new(U,coffee.review_id,fields('果汁','飲品','2026-12-05'),[SourceRef('message','7')],decisions={tea.memory_id:'updated',coffee.memory_id:'corrected'})
+        assert calls[before_calls:]==[EVALUATOR_SYSTEM_PROMPT]
         assert rows()[tea.memory_id]['status']=='historical'
         assert rows()[coffee.memory_id]['status']=='corrected'
         assert rows()[res['selected_memory_id']]['status']=='current'

@@ -9,7 +9,7 @@ from backend.diary import DiaryRepository, DiaryGenerator, DiaryEditor, DiarySer
 from backend.diary.prompts import SYSTEM_PROMPT, SOURCE_MATCH_SYSTEM_PROMPT, EDIT_SYSTEM_PROMPT
 from backend.diary.service import saved_diary
 from backend.memory.pipeline import make_search_record, mock_extractor, run_extraction_batch
-from backend.memory.prompts import SOURCE_SYSTEM_PROMPT, CONFLICT_SYSTEM_PROMPT
+from backend.memory.prompts import EVALUATOR_SYSTEM_PROMPT, SOURCE_SYSTEM_PROMPT, CONFLICT_SYSTEM_PROMPT
 from backend.memory.service import MemoryService
 from backend.memory.repository import MemoryRepository
 from backend.memory.models import SourceRef
@@ -82,18 +82,23 @@ class FixedModel:
                 dict(action='add',reason='已有記憶',memory=fields('購物','買了新鍵盤')),
                 dict(action='add',reason='不受支持',memory=fields('論文','完成論文')),
             ]},ensure_ascii=False)
-        if system==SOURCE_SYSTEM_PROMPT:
+        if system in (SOURCE_SYSTEM_PROMPT,EVALUATOR_SYSTEM_PROMPT):
             v=p['candidate']['content']
             evidence=[dict(source_index=i,quote=v) for i,s in enumerate(p['sources']) if v in s['text']]
-            return json.dumps(dict(supported=bool(evidence),reason='來源核對' if evidence else '來源不支持',evidence=evidence),ensure_ascii=False)
-        if system==CONFLICT_SYSTEM_PROMPT:
+            source_result=dict(supported=bool(evidence),reason='來源核對' if evidence else '來源不支持',evidence=evidence)
+            if system==SOURCE_SYSTEM_PROMPT or not source_result['supported']:
+                return json.dumps(source_result)
+        if system in (CONFLICT_SYSTEM_PROMPT,EVALUATOR_SYSTEM_PROMPT):
             candidate=p['candidate']; comparisons=[]
             for m in p['candidates']:
                 rel='independent'
                 if category(m['content'])==category(candidate['content']):
                     rel='duplicate' if m['content']==candidate['content'] else 'conflict'
                 comparisons.append(dict(memory_id=m['id'],relation=rel,reason='固定分類'))
-            return json.dumps(dict(comparisons=comparisons,question='哪筆記憶正確？'),ensure_ascii=False)
+            conflict_result=dict(comparisons=comparisons,question='哪筆記憶正確？')
+            if system==EVALUATOR_SYSTEM_PROMPT:
+                conflict_result.update(source_result)
+            return json.dumps(conflict_result)
         raise AssertionError('Unexpected model prompt')
 
 
@@ -185,7 +190,7 @@ def test_extraction(db):
                               source_quote='今天完成資料庫重構。',source_message_id='C1')]}
     result=run_extraction_batch(db,U,extractor=extract,memory_service=mem)
     assert result['stored']==1 and result['processed']==1 and not result['error'],result
-    assert SOURCE_SYSTEM_PROMPT in model.calls and not db_pending_user_messages(db,U)
+    assert EVALUATOR_SYSTEM_PROMPT in model.calls and not db_pending_user_messages(db,U)
     result=run_extraction_batch(db,U,extractor=extract,memory_service=mem)
     assert result['stored']==0 and len(rows(db))==1
     print('PASS: extraction uses new memory API; processed messages not extracted again')

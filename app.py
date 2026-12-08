@@ -417,7 +417,7 @@ def main():
                         help="Gemini 等待秒數，超時後切換本地模型（預設 10 秒）")
     parser.add_argument("--embedding", choices=("bm25", "mock", "ollama", "openai", "gemini"), default=None,
                         help="記憶檢索的向量來源（預設沿用環境變數；建議 ollama，本地 bge-m3）")
-    parser.add_argument("--auto-extract", action=argparse.BooleanOptionalAction, default=True,
+    parser.add_argument("--auto-extract", action=argparse.BooleanOptionalAction, default=False,
                         help="背景自動擷取：累積 8 則或閒置 10 分鐘就批次擷取（會呼叫 Groq）")
     args = parser.parse_args()
     if args.embedding:

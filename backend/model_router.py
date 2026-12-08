@@ -340,7 +340,7 @@ class ModelRouter:
         gap = (
             "無紀錄"
             if elapsed is None
-            else f"{elapsed} 秒"
+            else f"{format_duration(elapsed)}"
         )
 
         messages = [{

@@ -13,7 +13,7 @@ from backend.memory.models import MemoryValidationError
 from backend.memory.pipeline import run_extraction_batch
 from backend.memory.service import MemoryService
 from backend.memory.repository import MemoryRepository
-from backend.memory.prompts import SOURCE_SYSTEM_PROMPT, CONFLICT_SYSTEM_PROMPT
+from backend.memory.prompts import EVALUATOR_SYSTEM_PROMPT, SOURCE_SYSTEM_PROMPT, CONFLICT_SYSTEM_PROMPT
 from backend.model_router import ModelRouter
 from backend.diary.editor import DiaryEditor
 from backend.diary.repository import DiaryRepository
@@ -63,7 +63,7 @@ def main():
         assert '3600 秒' in prompt and '2026-12-06T01:30:00+08:00' in prompt
         def complete(system,user,**kw):
             data=json.loads(user)
-            if system==SOURCE_SYSTEM_PROMPT:
+            if system in (SOURCE_SYSTEM_PROMPT,EVALUATOR_SYSTEM_PROMPT):
                 s=data['sources'][0]
                 if s['kind']=='message':
                     assert s['date']==LOCAL and s['timezone']==ZONE
@@ -71,9 +71,14 @@ def main():
                 else:
                     assert s['date']=='2026-12-05' and s['timezone']==ZONE
                     assert data['candidate']['event_time']['start_at_utc']=='2026-12-04T12:00:00+00:00'
-                return json.dumps({'supported':True,'reason':'固定驗證','evidence':[{'source_index':0,'quote':s['text']}]})
-            if system==CONFLICT_SYSTEM_PROMPT:
-                return json.dumps({'comparisons':[dict(memory_id=m['id'],relation='independent',reason='不同事件') for m in data['candidates']], 'question':''})
+                source_result={'supported':True,'reason':'固定驗證','evidence':[{'source_index':0,'quote':s['text']}]}
+                if system==SOURCE_SYSTEM_PROMPT or not source_result['supported']:
+                    return json.dumps(source_result)
+            if system in (CONFLICT_SYSTEM_PROMPT,EVALUATOR_SYSTEM_PROMPT):
+                conflict_result={'comparisons':[dict(memory_id=m['id'],relation='independent',reason='不同事件') for m in data['candidates']], 'question':''}
+                if system==EVALUATOR_SYSTEM_PROMPT:
+                    conflict_result.update(source_result)
+                return json.dumps(conflict_result)
             if system==EDIT_SYSTEM_PROMPT:
                 assert data['date']=='2026-12-05' and data['timezone']==ZONE
                 assert '以輸入 date 為基準' in system

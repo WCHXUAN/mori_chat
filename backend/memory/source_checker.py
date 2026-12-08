@@ -25,6 +25,10 @@ class SourceChecker:
         if not sources:
             raise MemoryValidationError('至少需要一個來源。')
         result = model_json(self.complete, SOURCE_SYSTEM_PROMPT, {'candidate':candidate,'sources':sources})
+        return self.validate(result, sources)
+
+    @staticmethod
+    def validate(result, sources):
         if type(result.get('supported')) is not bool or not isinstance(result.get('reason'), str):
             raise MemoryValidationError('來源檢查格式錯誤。')
         if not result['supported']:
