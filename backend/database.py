@@ -579,7 +579,7 @@ def db_last_user_message(db_path,user_id):
 def db_recent_chat_messages(db_path: str | None, user_id: str, session_id: str, limit: int = 12):
     with get_connection(db_path) as conn:
         rows = conn.execute(
-            """SELECT m.role, m.text, m.sent_at, m.local_sent_at, m.timezone FROM messages AS m
+            """SELECT m.id, m.role, m.text, m.sent_at, m.local_sent_at, m.timezone FROM messages AS m
                INNER JOIN users AS u ON u.id = m.user_id
                WHERE m.user_id = ? AND m.session_id = ? AND u.is_active = 1
                  AND m.id NOT GLOB 'U_CORR_*'
@@ -837,14 +837,14 @@ def db_pending_user_messages(db_path: str | None, user_id: str, limit: int = 200
         return [dict(r) for r in rows]
 
 
-def db_extraction_context(db_path: str, user_id: str, message: dict, *, with_ids=False) -> list:
+def db_extraction_context(db_path: str, user_id: str, message: dict, *, with_ids=False, include_assistant=False, limit=4) -> list:
     with get_connection(db_path) as conn:
         rows = conn.execute(
-            """SELECT id,text,sent_at,local_sent_at,timezone FROM messages WHERE user_id=? AND session_id=?
+            """SELECT id,role,text,sent_at,local_sent_at,timezone FROM messages WHERE user_id=? AND session_id=?
                AND (sent_at<? OR (sent_at=? AND rowid<(SELECT rowid FROM messages WHERE user_id=? AND id=?)))
-               AND role='user' AND id NOT GLOB 'U_CORR_*' ORDER BY sent_at DESC,rowid DESC LIMIT 4""",
+               AND (role='user' OR (? AND role='assistant')) AND id NOT GLOB 'U_CORR_*' ORDER BY sent_at DESC,rowid DESC LIMIT ?""",
             (user_id, message["session_id"], message["sent_at"],
-             message["sent_at"], user_id, message["id"])).fetchall()
+             message["sent_at"], user_id, message["id"], include_assistant, limit)).fetchall()
     from .temporal import message_local
     return [dict(row) for row in reversed(rows)] if with_ids else [f"[{message_local(row)}｜{row['timezone']}] {row['text'][:220]}" for row in reversed(rows)]
 
@@ -947,8 +947,7 @@ def db_add_memory_source(db_path: str | None, user_id: str, memory_id: str,
 def db_record_tool_source(db_path: str, user_id: str, text: str, sent_at: str, local_sent_at=None, timezone_name="Asia/Taipei") -> str:
     """記錄聊天代理收到的使用者原話，讓重試能重用同一條來源。"""
     session_id = f"{user_id}:tool-sources"
-    day = (local_sent_at or local_instant(sent_at).isoformat())[:10]
-    digest = hashlib.sha256(f"{user_id}\0{day}\0{text}".encode()).hexdigest()
+    digest = hashlib.sha256(f"{user_id}\0{sent_at}\0{timezone_name}\0{text}".encode()).hexdigest()
     message_id = "U_CORR_TOOL_" + digest
     with get_connection(db_path) as conn:
         conn.execute("INSERT OR IGNORE INTO conversations(id,user_id,started_at) VALUES (?,?,?)",

@@ -6,13 +6,11 @@ import ast
 import calendar
 import math
 import operator
-import re
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Any
 
 from .database import db_record_tool_source
-from .memory.models import SourceRef
 from .memory.service import MemoryService
 from .memory.repository import MemoryRepository
 from .memory.retrieval import hybrid_search
@@ -37,7 +35,7 @@ AGENT_TOOL_DEFINITIONS = [
     },
     {
         "name": "write_memory",
-        "description": "存入使用者明確提供、值得日後使用的事實或偏好；不存猜測、臨時問題或第三方敏感資訊；不確定時先詢問。",
+        "description": "紀錄使用者明確表達的偏好、習慣、近期狀態及生活事件；可結合近期對話理解確認、指代或補充，不需明確要求記住。不得儲存推測或未獲確認的助理發話。",
         "parameters": {
             "type": "object",
             "properties": {
@@ -105,18 +103,18 @@ def search_memories(db_path: str, user_id: str, query: str,
     ]}
 
 
-def write_memory(db_path,user_id,content,kind,event_time=None,*,source_text,memory_service,local_sent_at=None,timezone_name=None):
+def write_memory(db_path,user_id,content,kind,event_time=None,*,source_text,memory_service,local_sent_at=None,timezone_name=None,history=()):
     if memory_service is None: raise ValueError('缺少 MemoryService。')
-    explicit=re.search(r'(?:請|幫我|替我)\s*(?:記住|記下|記錄|保存|儲存|存下)',source_text)
-    negated=re.search(r'(?:不要|不用|不必|別|請勿).{0,8}(?:記住|記下|記錄|保存|儲存|存下)',source_text)
-    if negated:
-        raise ValueError('使用者拒絕紀錄記憶。')
+    from .memory.context import dialogue_refs, no_record
+    if no_record(source_text):
+        raise ValueError('使用者要求不要紀錄此資訊。')
     from .memory.event_time import validate_fields, source_rule
     from .temporal import chat_clock
     utc, local, zone=chat_clock(local_sent_at,timezone_name)
     fields=validate_fields(dict(content=content,kind=kind,event_time=source_rule(event_time,zone)))
     sid=db_record_tool_source(db_path,user_id,source_text,utc,local,zone)
-    r=memory_service.add_memory(user_id,fields,[SourceRef('message',sid)])
+    refs, context_ids = dialogue_refs(history, sid)
+    r=memory_service.add_memory(user_id,fields,refs,context_message_ids=context_ids,primary_source_id=sid)
     return dict(status='ok',outcome=r.status,memory_id=r.memory_id,review_id=r.review_id,reason=r.reason,source_message_id=sid)
 
 
@@ -266,18 +264,18 @@ def calculate(expression: str) -> dict[str, Any]:
 
 
 def execute_agent_tool(db_path: str, user_id: str, name: str,
-                       arguments: dict[str, Any], *, source_text: str | None = None, memory_service=None, local_sent_at=None, timezone_name=None) -> dict[str, Any]:
+                       arguments: dict[str, Any], *, source_text: str | None = None, memory_service=None, local_sent_at=None, timezone_name=None, history=()) -> dict[str, Any]:
     """執行工具；使用者 ID 一律取自已驗證的登入 Session。"""
     if not isinstance(arguments, dict):
         raise ValueError("工具參數必須是 JSON 物件。")
-    if {"user_id", "db_path", "source_text"} & arguments.keys():
+    if {"user_id", "db_path", "source_text", "history", "context_message_ids", "primary_source_id"} & arguments.keys():
         raise ValueError("不可在工具參數中指定使用者或資料庫。")
     if name == "search_memories":
         return search_memories(db_path, user_id, **arguments, timezone_name=timezone_name or "Asia/Taipei")
     if name == "write_memory":
         if not source_text:
-            raise ValueError("請在聊天中明確提出保存要求。")
-        return write_memory(db_path, user_id, **arguments, source_text=source_text,memory_service=memory_service,local_sent_at=local_sent_at,timezone_name=timezone_name)
+            raise ValueError("缺少目前使用者訊息。")
+        return write_memory(db_path, user_id, **arguments, source_text=source_text,memory_service=memory_service,local_sent_at=local_sent_at,timezone_name=timezone_name,history=history)
     if name == "today":  # 已從模型工具清單移除（由 get_date_info 取代），保留供舊呼叫端使用
         return get_today(timezone_name or "Asia/Taipei")
     if name == "get_date_info":

@@ -19,12 +19,12 @@ class MemoryService:
         from .event_time import validate_fields
         return dict(validate_fields(fields),id=new_id('MEM_'),logical_id=new_id('LOG_'),recorded_at=now(),status='current')
 
-    def _prepare_add(self, fields, refs, raw, current, *, conflict_with=None, before_content=None):
+    def _prepare_add(self, fields, refs, raw, current, *, conflict_with=None, before_content=None, context=(), primary_source_id=None):
         m=self._candidate(fields)
         if not raw: raise MemoryValidationError('至少需要一個來源。')
         search=self.embed(m)
         supported,reason,evidence,duplicates,conflicts,replacements,question=self.evaluator.evaluate(
-            m,search,current,raw,conflict_with=conflict_with,before_content=before_content)
+            m,search,current,raw,conflict_with=conflict_with,before_content=before_content,context=context,primary_source_id=primary_source_id)
         if not supported:
             return PreparedMemoryAdd(m,refs,raw,current,None,[],[],[],rejection=reason)
         if conflict_with is not None and conflict_with not in conflicts and conflict_with not in replacements:
@@ -37,14 +37,24 @@ class MemoryService:
             m.update(logical_id=old['logical_id'],version=old.get('latest_version',old['version'])+1)
         return PreparedMemoryAdd(m,refs,raw,current,search,evidence,duplicates,conflicts,question,replacements=replacements)
 
-    def add_memory(self,user_id,fields,sources):
+    def add_memory(self,user_id,fields,sources,*,context_message_ids=(),primary_source_id=None):
         refs=tuple(sources)
-        raw,current=self.repository.snapshot(user_id,refs)
-        plan=self._prepare_add(fields,refs,raw,current)
+        context_ids=tuple(dict.fromkeys(context_message_ids))
+        from .context import CONTEXT_MESSAGES
+        if len(context_ids)>CONTEXT_MESSAGES:
+            raise MemoryValidationError('對話上下文超過上限。')
+        if context_ids and primary_source_id is None:
+            raise MemoryValidationError('對話上下文需要主要來源。')
+        if context_ids:
+            raw,current,context=self.repository.dialogue_snapshot(user_id,refs,context_ids)
+        else:
+            raw,current=self.repository.snapshot(user_id,refs)
+            context=[]
+        plan=self._prepare_add(fields,refs,raw,current,context=context,primary_source_id=primary_source_id)
         if plan.rejection is not None:
             return AddMemoryResult('unsupported',reason=plan.rejection)
         return self.repository.commit_add(user_id,refs,raw,current,plan.candidate,plan.search,
-                                          plan.evidence,plan.duplicates,plan.conflicts,plan.question,plan.replacements)
+                                          plan.evidence,plan.duplicates,plan.conflicts,plan.question,plan.replacements,context_ids=context_ids,context=context)
 
     def prepare_diary_additions(self,user_id,diary_id,revision,day,content,entries,*,timezone_name="Asia/Taipei",before_content=None):
         """Plan writes against the proposed manual diary version, outside a write transaction.

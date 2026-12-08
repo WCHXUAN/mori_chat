@@ -44,6 +44,21 @@ class MemoryRepository:
     def _current(c,u):
         return [memory_row(c,r) for r in c.execute("SELECT m.*,s.embedding_model,s.dimension,s.vector_json,(SELECT MAX(v.version) FROM memories v WHERE v.user_id=m.user_id AND v.logical_id=m.logical_id) AS latest_version FROM memories m LEFT JOIN memory_search s ON m.user_id=s.user_id AND m.id=s.memory_id WHERE m.user_id=? AND m.status='current' ORDER BY m.id",(u,))]
 
+    @staticmethod
+    def _context(c,u,ids):
+        from ..temporal import message_local
+        result=[]
+        for mid in ids:
+            row=c.execute("SELECT id,role,text,sent_at,local_sent_at,timezone FROM messages WHERE user_id=? AND id=? AND role IN ('user','assistant') AND id NOT GLOB 'U_CORR_*'",(u,mid)).fetchone()
+            if not row: raise MemoryValidationError('找不到對話上下文。')
+            result.append(dict(id=mid,role=row['role'],text=row['text'],date=message_local(row),timezone=row['timezone']))
+        return result
+
+    def dialogue_snapshot(self,u,refs,context_ids):
+        with get_connection(self.db_path) as c:
+            c.execute('BEGIN'); self._user(c,u)
+            return self._sources(c,u,refs),self._current(c,u),self._context(c,u,context_ids)
+
     def snapshot(self,u,refs):
         with get_connection(self.db_path) as c:
             c.execute('BEGIN'); self._user(c,u)
@@ -62,9 +77,11 @@ class MemoryRepository:
             if e['kind']=='diary':
                 c.execute('INSERT OR IGNORE INTO memory_diary_sources VALUES (?,?,?,?)',(u,m['id'],e['id'],e['revision']))
 
-    def commit_add(self,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question,replacements=None):
+    def commit_add(self,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question,replacements=None,*,context_ids=(),context=()):
         with get_connection(self.db_path) as c:
             c.execute('BEGIN IMMEDIATE')
+            if context_ids and self._context(c,u,context_ids)!=context:
+                raise VersionConflict('對話上下文已變更，請重試。')
             m=dict(m,recorded_at=now())
             return self._commit_add(c,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question,replacements)
 

@@ -410,7 +410,7 @@ class ModelRouter:
         }} for item in AGENT_TOOL_DEFINITIONS]
 
     def _run_agent(self, provider: str, model: str, messages: list[dict],
-                   db_path: str | None, user_id: str | None, user_text: str, local_sent_at=None, timezone_name=None) -> str:
+                   db_path: str | None, user_id: str | None, user_text: str, local_sent_at=None, timezone_name=None, history=()) -> str:
         adapter = self._adapter(provider, model)
         tools = self._openai_tools()
         for _ in range(self.max_tool_rounds):
@@ -450,7 +450,7 @@ class ModelRouter:
                     elif name == "write_memory":
                         from .memory.service import MemoryService
                         from .memory.repository import MemoryRepository
-                        result = execute_agent_tool(db_path, user_id, name, arguments, source_text=user_text, memory_service=MemoryService(MemoryRepository(db_path), self.complete), local_sent_at=local_sent_at, timezone_name=timezone_name)
+                        result = execute_agent_tool(db_path, user_id, name, arguments, source_text=user_text, memory_service=MemoryService(MemoryRepository(db_path), self.complete), local_sent_at=local_sent_at, timezone_name=timezone_name, history=history)
                     else:
                         result = execute_agent_tool(db_path, user_id, name, arguments, local_sent_at=local_sent_at, timezone_name=timezone_name)
                 except Exception as exc:
@@ -529,15 +529,12 @@ class ModelRouter:
             )
             """
         try:
-            return self._run_agent(self.provider, self.model, list(messages), db_path, user_id, user_text, local_sent_at, timezone_name)
+            return self._run_agent(self.provider, self.model, list(messages), db_path, user_id, user_text, local_sent_at, timezone_name, history=history[-self.HISTORY_MESSAGES:])
         except ModelAdapterError as exc:
-            if self.provider != "gemini":
-                raise GeminiChatError(str(exc), status=exc.status) from exc
-            # Gemini 失敗時沿用專案原有的 Ollama 本地備援策略。
             reason = str(exc)
             try:
                 reply = self._run_agent("ollama", self.fallback_ollama_model,
-                                        messages, db_path, user_id, user_text, local_sent_at, timezone_name)
+                                        messages, db_path, user_id, user_text, local_sent_at, timezone_name, history=history[-self.HISTORY_MESSAGES:])
                 return f"（已自動切換至本地模型 {self.fallback_ollama_model}：{reason}）\n\n{reply}"
             except Exception as fallback_exc:
                 raise GeminiChatError(
