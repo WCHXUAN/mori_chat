@@ -2,13 +2,10 @@
 from __future__ import annotations
 
 import json
-import os  # 讀取環境變數中的 API Key
 import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError
-
-DEFAULT_EXTRACTION_MODEL = "openai/gpt-oss-20b"
 
 
 class ExtractionError(Exception):
@@ -67,75 +64,28 @@ def validate_source_quotes(result: ExtractionResult, text: str) -> None:
             raise ExtractionError("AI 擷取的來源原文與輸入訊息不符，已丟棄此次結果。", status=502)
 
 
-def extract_facts(
-    text: str,
-    model: str = DEFAULT_EXTRACTION_MODEL,
-    client=None,
-    *,
-    validate_quotes: bool = True,
-) -> ExtractionResult:
-    """以 Groq Structured Output 擷取結構化資訊。
+def extract_with_model(text: str, complete, *, validate_quotes: bool = True,
+                       structured_output: bool = False) -> ExtractionResult:
+    """透過注入的統一 complete 介面擷取；始終執行本地結構與來源驗證。
 
-    client 可注入（需提供與 Groq SDK 相同的 chat.completions.create 介面），
-    方便離線測試；未提供時才會讀取 GROQ_API_KEY 並建立真實用戶端。
+    structured_output=True 時由 ModelRouter/Adapter 選擇 native schema 或 prompt 模式。
+    舊的自訂 complete callback 可維持原本的參數介面。
     """
     if not text or not text.strip():
         return ExtractionResult(facts=[])
-
-    owns_client = client is None
-    if owns_client:
-        api_key = os.getenv("GROQ_API_KEY")
-        if not api_key:
-            raise ExtractionError("尚未設定 GROQ_API_KEY，無法執行資訊擷取。", status=503)
-        try:
-            from groq import Groq
-        except ImportError as exc:
-            raise ExtractionError("尚未安裝 groq 套件（pip install groq）。", status=503) from exc
-        client = Groq(api_key=api_key, timeout=30, max_retries=1)
-
-    try:
-        response = client.chat.completions.create(
-            model=model,
-            messages=[
-                {"role": "system", "content": EXTRACTION_PROMPT if validate_quotes else PRODUCT_BATCH_PROMPT},
-                {"role": "user", "content": text},
-            ],
-            reasoning_effort="low",
-            response_format={
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "extraction_result",
-                    "strict": False,
-                    "schema": ExtractionResult.model_json_schema(),
-                },
-            },
-        )
-        content = response.choices[0].message.content
-        try:
-            result = _parse_result(content, strict=validate_quotes)
-        except Exception as exc:
-            raise ExtractionError("AI 回傳的資訊格式不正確。", status=502) from exc
-        if validate_quotes:
-            validate_source_quotes(result, text)
-        return result
-    except ExtractionError:
-        raise
-    except Exception as exc:
-        raise ExtractionError("資訊擷取服務暫時無法使用，請稍後再試。", status=502) from exc
-    finally:
-        if owns_client:
-            client.close()
-
-
-def extract_with_model(text: str, complete, *, validate_quotes: bool = True) -> ExtractionResult:
-    """無 Groq 時沿用同一提取提示、結構與逐字來源驗證。"""
     schema = ExtractionResult.model_json_schema()
+    options = {"max_output_tokens": 3000}
+    if structured_output:
+        options.update(response_format={"type": "json_schema", "json_schema": {
+            "name": "extraction_result", "strict": False, "schema": schema,
+        }}, temperature=0.0)
     for attempt in range(2 if validate_quotes else 1):
         system = EXTRACTION_PROMPT if validate_quotes else PRODUCT_BATCH_PROMPT
-        raw = complete(system + f"\n只輸出符合此結構的 JSON：{schema}",
-                       text, max_output_tokens=3000)
+        if not structured_output:
+            system += f"\n只輸出符合此結構的 JSON：{schema}"
+        raw = complete(system, text, **options)
         if raw is None:
-            raise ExtractionError("請設定 Groq 或選擇可擷取資訊的聊天模型。", status=503)
+            raise ExtractionError("請選擇可擷取資訊的聊天模型。", status=503)
         try:
             content = re.sub(r"^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$", "", raw.strip())
             result = _parse_result(content, strict=validate_quotes)

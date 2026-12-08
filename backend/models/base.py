@@ -18,6 +18,7 @@ class BaseModelAdapter(ABC):
         self.model = model
 
     @abstractmethod
-    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None):
+    def chat(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]] | None = None,
+             max_output_tokens: int | None = None, **kwargs):
         """回傳 OpenAI SDK ChatCompletion 物件。"""
         raise NotImplementedError

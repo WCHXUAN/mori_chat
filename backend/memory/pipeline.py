@@ -86,14 +86,6 @@ def merge_candidate(db_path,user_id,cand,*,memory_service=None):
     result=memory_service.add_memory(user_id,{k:cand[k] for k in ('content','kind','event_time') if k in cand},[SourceRef('message',cand['message_id'])])
     return {'added':'stored','corrected':'stored','updated':'stored','duplicate':'duplicate','conflict':'review_conflict','unsupported':'unsupported'}[result.status]
 
-def _default_extractor() -> Callable[[str], Any]:
-    try:
-        from .extraction import extract_facts
-    except ImportError as exc:
-        raise PipelineUnavailable("尚未安裝 pydantic／groq，請先執行 pip install -r requirements.txt。") from exc
-    return lambda text: extract_facts(text, validate_quotes=False)
-
-
 def _chunks(messages: list[dict]) -> Iterable[list[dict]]:
     chunk: list[dict] = []
     size = 0
@@ -155,7 +147,8 @@ def _run_extraction_batch(db_path,user_id,extractor,*,retry=False,message_ids=No
     summary['pending']=len(pending)
     if not pending: return summary
     if memory_service is None: raise PipelineUnavailable('擷取必須提供 MemoryService。')
-    extract=extractor or _default_extractor()
+    if extractor is None: raise PipelineUnavailable("擷取必須提供已配置的 extractor。")
+    extract=extractor
     todo=[m for m in pending if not m['id'].startswith('U_CORR_') and needs_record(m['text'])]
     skipped=[m for m in pending if m not in todo]
     db_mark_messages_extracted(db_path,user_id,[(m['id'],'skipped',0) for m in skipped],_now().isoformat())

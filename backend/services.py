@@ -15,8 +15,6 @@ from .database import (
 from .memory.embedding import batch_embeddings, tokenize_chinese, safe_embedding, tokenization_version
 from .temporal import reference_time, successor_start
 
-import os
-from groq import Groq
 from pydantic import BaseModel, PrivateAttr, ValidationError, ConfigDict, Field
 from typing import Literal
 
@@ -539,33 +537,15 @@ def preview_note_correction(
     # ---------------------------------------------------------
 
     try:
-        client = Groq(
-            api_key=os.getenv("GROQ_API_KEY"),
-            timeout=30,
-            max_retries=1,
-        )
-
-        response = client.chat.completions.create(
-            model="openai/gpt-oss-20b",
-            messages=[
-                {
-                    "role": "system",
-                    "content": system,
-                },
-                {
-                    "role": "user",
-                    "content": prompt,
-                },
-            ],
-            reasoning_effort="low",
-            response_format={
-                "type": "json_schema",
-                "json_schema": {
-                    "name": "correction_plan",
-                    "strict": True,
-                    "schema": CorrFacts.model_json_schema(),
-                },
-            },
+        schema = CorrFacts.model_json_schema()
+        raw = complete(
+            system,
+            prompt,
+            max_output_tokens=3000,
+            response_format={"type": "json_schema", "json_schema": {
+                "name": "correction_plan", "strict": False, "schema": schema,
+            }},
+            temperature=0.0,
         )
 
     except Exception:
@@ -575,8 +555,6 @@ def preview_note_correction(
     # ---------------------------------------------------------
     # 8. 驗證模型輸出
     # ---------------------------------------------------------
-
-    raw = response.choices[0].message.content
 
     try:
         plan = CorrFacts.model_validate_json(raw)

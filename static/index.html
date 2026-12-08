@@ -204,6 +204,8 @@
               <option value="gemini">雲端模型 · Gemini</option>
               <option value="openai">雲端模型 · OpenAI</option>
               <option value="groq">雲端模型 · Groq</option>
+              <option value="openrouter">雲端模型 · OpenRouter</option>
+              <option value="compatible">自訂 OpenAI-compatible API</option>
               <option value="mock">Mock · 固定回覆</option>
             </select>
           </label>
@@ -1325,7 +1327,7 @@
         if (!response.ok) throw new Error(data.message || '檢查失敗');
         if (document.getElementById('chatProviderSelect').value !== provider) return;
         if (provider !== 'ollama') {
-          const name = { gemini: 'Gemini', groq: 'Groq', openai: 'OpenAI' }[provider];
+          const name = { gemini: 'Gemini', groq: 'Groq', openai: 'OpenAI', openrouter: 'OpenRouter', compatible: '自訂 API' }[provider];
           status.textContent = data[provider + '_key_configured']
             ? `${name} 已設定金鑰，送出訊息時才會驗證模型是否可用。`
             : `尚未設定 ${name} 的後端 API Key。`;
@@ -1637,10 +1639,12 @@
     document.getElementById('btnRefreshModels').addEventListener('click', refreshModelAvailability);
     document.getElementById('btnApplyModel').addEventListener('click', applyChatModel);
     document.getElementById('chatProviderSelect').addEventListener('change', (event) => {
-      const defaults = { ollama: 'qwen3:4b', gemini: 'gemini-3.5-flash-lite', openai: 'gpt-4.1-mini', groq: 'openai/gpt-oss-20b', mock: 'mock' };
+      const defaults = { ollama: 'qwen3:4b', gemini: 'gemini-3.5-flash-lite', openai: 'gpt-4.1-mini', groq: 'openai/gpt-oss-20b', openrouter: 'openai/gpt-oss-20b', compatible: '', mock: 'mock' };
       document.getElementById('chatModelInput').value = defaults[event.target.value];
       document.getElementById('modelConnectionStatus').textContent = event.target.value === 'ollama'
         ? '請確認 Ollama 已啟動，且已下載指定模型。'
+        : event.target.value === 'openrouter' ? 'OpenRouter 需要在後端設定 OPENROUTER_API_KEY。'
+        : event.target.value === 'compatible' ? '請在後端設定 LLM_BASE_URL、LLM_API_KEY，並輸入模型名稱。'
         : event.target.value === 'groq' ? 'Groq 需要在後端設定 GROQ_API_KEY。'
         : event.target.value === 'gemini' ? 'Gemini 需要在後端設定 GEMINI_API_KEY。'
         : event.target.value === 'openai' ? 'OpenAI 需要在後端設定 OPENAI_API_KEY。' : 'Mock 模式不會呼叫 LLM。';

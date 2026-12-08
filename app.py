@@ -22,12 +22,14 @@ from backend.memory.service import MemoryService
 from backend.memory.pipeline import (PipelineUnavailable, list_open_reviews, mock_extractor,
                                      reindex_embeddings, resolve_review, run_extraction_batch)
 try:  # 擷取模組需要 pydantic；未安裝時伺服器仍可啟動，只有 /api/extract 不可用
-    from backend.memory.extraction import ExtractionError, extract_facts, extract_with_model
+    from backend.memory.extraction import ExtractionError, extract_with_model
 except ImportError:
-    extract_facts = None
+    extract_with_model = None
 
     class ExtractionError(Exception):
-        status = 503
+        def __init__(self, message, status=503):
+            super().__init__(message)
+            self.status = status
 from backend.database import (
     DEFAULT_DB_PATH, VersionConflict, init_db, export_snapshot, db_list_memories,
     db_get_draft, db_cancel_draft, db_topic_claims, db_users_with_pending_messages, db_list_chat_sessions,
@@ -43,28 +45,14 @@ DB_PATH = os.getenv('MORI_DB_PATH', DEFAULT_DB_PATH)
 
 
 def product_extractor(router, *, batch=True):
-    if extract_facts is None:
+    if extract_with_model is None:
         return None
     if router.provider == "mock":
         return mock_extractor if batch else None
 
     def extract(text):
-        if os.getenv("GROQ_API_KEY"):
-            try:
-                return extract_facts(text, validate_quotes=not batch)
-            except ExtractionError:
-                if not os.getenv("GEMINI_API_KEY"):
-                    raise
-        if os.getenv("GEMINI_API_KEY"):
-            return extract_with_model(text, router.complete_gemini, validate_quotes=not batch)
-        return extract_with_model(text, router.complete, validate_quotes=not batch)
-
-    if batch:
-        def recover(text):
-            if os.getenv("GEMINI_API_KEY"):
-                return extract_with_model(text, router.complete_gemini, validate_quotes=False)
-            return extract(text)
-        extract.recover = recover
+        return extract_with_model(text, router.complete,
+                                  validate_quotes=not batch, structured_output=True)
     return extract
 
 
@@ -320,9 +308,10 @@ class MoriRequestHandler(BaseHTTPRequestHandler):
 
             if parsed.path == "/api/extract":
                 # 只回傳結構化結果、不寫入記憶（預覽用）；寫入請用 /api/memory/extract。
-                if extract_facts is None:
-                    raise ExtractionError("尚未安裝 pydantic／groq，請先執行 pip install -r requirements.txt。")
-                result = extract_facts(payload.get("text", ""))
+                extractor = product_extractor(self._router(user["id"]), batch=False)
+                if extractor is None:
+                    raise ExtractionError("請安裝 pydantic 並選擇非 Mock 的聊天模型。", status=503)
+                result = extractor(payload.get("text", ""))
                 self._send_json({"status": "ok", **result.model_dump()})
                 return
 
@@ -376,7 +365,7 @@ def _auto_extract_tick(server, db_path, *, now=None):
             continue
         with server.router_lock:
             router = server.user_routers.get(row["user_id"], server.model_router)
-        if router.provider == "mock" or extract_facts is None:
+        if router.provider == "mock" or extract_with_model is None:
             continue
         logging.getLogger("mori.extraction").info("trigger reason=%s pending=%s", reason, row["pending"])
         results.append(run_extraction_batch(db_path, row["user_id"], extractor=product_extractor(router),
@@ -401,9 +390,13 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     parser = argparse.ArgumentParser(description="啟動 Mori 單一 Python 後端伺服器")
     parser.add_argument("--port", type=int, default=8000, help="監聽埠號 (預設 8000)")
-    parser.add_argument("--chat-mode", choices=("mock", "gemini", "ollama", "openai", "groq"), default="gemini",
-                        help="預設聊天供應商：mock、gemini、ollama、openai 或 groq")
-    parser.add_argument("--groq-model", default="openai/gpt-oss-20b",
+    parser.add_argument("--chat-mode", choices=ModelRouter.PROVIDERS, default="gemini",
+                        help="預設聊天供應商")
+    parser.add_argument("--openrouter-model", default=os.getenv("OPENROUTER_MODEL", "openai/gpt-oss-20b"),
+                        help="OpenRouter 模型（需設定 OPENROUTER_API_KEY）")
+    parser.add_argument("--compatible-model", default=os.getenv("LLM_MODEL", ""),
+                        help="自訂模型（需設定 LLM_BASE_URL、LLM_API_KEY）")
+    parser.add_argument("--groq-model", default=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
                         help="Groq 預設模型名稱（需設定 GROQ_API_KEY）")
     parser.add_argument("--openai-model", default="gpt-4.1-mini",
                         help="OpenAI 預設模型名稱")
@@ -418,7 +411,7 @@ def main():
     parser.add_argument("--embedding", choices=("bm25", "mock", "ollama", "openai", "gemini"), default=None,
                         help="記憶檢索的向量來源（預設沿用環境變數；建議 ollama，本地 bge-m3）")
     parser.add_argument("--auto-extract", action=argparse.BooleanOptionalAction, default=False,
-                        help="背景自動擷取：累積 8 則或閒置 10 分鐘就批次擷取（會呼叫 Groq）")
+                        help="背景自動擷取：累積 8 則或閒置 10 分鐘就批次擷取（使用目前選定的模型）")
     args = parser.parse_args()
     if args.embedding:
         os.environ["EMBEDDING_PROVIDER"] = args.embedding
@@ -433,7 +426,9 @@ def main():
     initial_model = (args.ollama_model if args.chat_mode == "ollama" else
                      args.gemini_model if args.chat_mode == "gemini" else
                      args.openai_model if args.chat_mode == "openai" else
-                     args.groq_model if args.chat_mode == "groq" else "mock")
+                     args.groq_model if args.chat_mode == "groq" else
+                     args.openrouter_model if args.chat_mode == "openrouter" else
+                     args.compatible_model if args.chat_mode == "compatible" else "mock")
     server.model_router = ModelRouter(
         args.chat_mode,
         initial_model,

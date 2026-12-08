@@ -6,19 +6,19 @@ import os
 import re
 import urllib.request
 from typing import Any
-import logging
-from datetime import datetime, timezone, timedelta
-from zoneinfo import ZoneInfo
 
 from .agent_tools import AGENT_TOOL_DEFINITIONS, execute_agent_tool
 from .memory.retrieval import hybrid_search
 from .temporal import reference_time, chat_clock, message_local
+from datetime import datetime, timezone, timedelta
 from .memory.event_time import memory_local
 from .models import (
-    OllamaAdapter, GeminiAdapter, OpenAIAdapter, GroqAdapter,
+    OllamaAdapter, GeminiAdapter, OpenAIAdapter, GroqAdapter, OpenRouterAdapter, OpenAICompatibleAdapter,
     ModelAdapterError,
 )
 
+from zoneinfo import ZoneInfo
+import logging
 
 class GeminiChatError(Exception):
     """可安全顯示給前端的錯誤，不包含金鑰或 SDK 回應細節。"""
@@ -219,7 +219,7 @@ historical 為曾經有效的狀態；corrected 為原先錯誤的記錄，非�
 """
 
 class ModelRouter:
-    PROVIDERS = ("mock", "ollama", "gemini", "openai", "groq")
+    PROVIDERS = ("mock", *OpenAICompatibleAdapter.DEFAULTS)
     HISTORY_MESSAGES = 6        # 每次請求附帶的近期訊息數（越少越省 token）
     HISTORY_MAX_CHARS = 1000    # 單則歷史訊息最多保留字數
 
@@ -243,13 +243,18 @@ class ModelRouter:
             "gemini": os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             "openai": os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
             "groq": os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
+            "openrouter": os.getenv("OPENROUTER_MODEL", "openai/gpt-oss-20b"),
+            "compatible": os.getenv("LLM_MODEL", ""),
         }[provider]
 
     def configure(self, provider: str, model: str | None = None) -> None:
         if provider not in self.PROVIDERS:
             raise ValueError("不支援的模型供應商。")
+        selected_model = (model or "").strip() or self._default_model(provider)
+        if not selected_model:
+            raise ValueError("請指定模型名稱（自訂供應商可設定 LLM_MODEL）。")
         self.provider = provider
-        self.model = (model or "").strip() or self._default_model(provider)
+        self.model = selected_model
 
     def _adapter(self, provider: str, model: str | None = None):
         selected_model = model or (self.model if provider == self.provider else self._default_model(provider))
@@ -267,8 +272,10 @@ class ModelRouter:
                 "gemini": GeminiAdapter,
                 "openai": OpenAIAdapter,
                 "groq": GroqAdapter,
-            }[provider]
-            self.adapters[key] = adapter_class(selected_model, **adapter_options)
+                "openrouter": OpenRouterAdapter,
+            }.get(provider)
+            self.adapters[key] = (adapter_class(selected_model, **adapter_options) if adapter_class else
+                                  OpenAICompatibleAdapter(provider, selected_model, **adapter_options))
         return self.adapters[key]
 
     def status(self) -> dict[str, Any]:
@@ -279,6 +286,8 @@ class ModelRouter:
             "gemini_key_configured": bool(os.getenv("GEMINI_API_KEY", "").strip()),
             "openai_key_configured": bool(os.getenv("OPENAI_API_KEY", "").strip()),
             "groq_key_configured": bool(os.getenv("GROQ_API_KEY", "").strip()),
+            "openrouter_key_configured": bool(os.getenv("OPENROUTER_API_KEY", "").strip()),
+            "compatible_key_configured": bool(os.getenv("LLM_API_KEY", "").strip() and os.getenv("LLM_BASE_URL", "").strip()),
             "gemini_timeout_seconds": self.gemini_timeout_seconds,
             "fallback_provider": "ollama" if self.provider == "gemini" else None,
             "fallback_model": self.fallback_ollama_model if self.provider == "gemini" else None,
@@ -289,6 +298,8 @@ class ModelRouter:
             "gemini": [self.model] if self.provider == "gemini" else [self._default_model("gemini")],
             "openai": [self._default_model("openai")],
             "groq": [self.model] if self.provider == "groq" else [self._default_model("groq")],
+            "openrouter": [self.model] if self.provider == "openrouter" else [self._default_model("openrouter")],
+            "compatible": [self.model] if self.provider == "compatible" else ([self._default_model("compatible")] if self._default_model("compatible") else []),
             "ollama": [], "ollama_online": False,
         }
         try:
@@ -456,24 +467,27 @@ class ModelRouter:
             raise ModelAdapterError("模型在工具呼叫次數達上限後沒有產生文字回答。")
         return content
 
-    def complete(self, system: str, user: str, *, max_output_tokens: int = 2500) -> str | None:
+    def complete(self, system: str, user: str, *, max_output_tokens: int = 2500,
+                 response_format: dict[str, Any] | None = None, temperature: float | None = None) -> str | None:
         """不帶工具的一次性生成（日記等批次工作）。Mock 模式回傳 None，由呼叫端改用模板。
 
         不做 Gemini→Ollama 自動備援：批次工作失敗就明確回報，不悄悄換模型。
         """
         if self.provider == "mock":
             return None
-        return self._complete(self.provider, self.model, system, user, max_output_tokens)
+        return self._complete(self.provider, self.model, system, user, max_output_tokens, response_format=response_format, temperature=temperature)
 
     def complete_gemini(self, system: str, user: str, *, max_output_tokens: int = 2500) -> str:
         model = self.model if self.provider == "gemini" else self._default_model("gemini")
         return self._complete("gemini", model, system, user, max_output_tokens)
 
-    def _complete(self, provider, model, system, user, max_output_tokens):
+    def _complete(self, provider, model, system, user, max_output_tokens, *, response_format=None, temperature=None):
         try:
             response = self._adapter(provider, model).chat(
                 [{"role": "system", "content": system}, {"role": "user", "content": user}],
                 max_output_tokens=max_output_tokens,
+                **({"response_format": response_format} if response_format is not None else {}),
+                **({"temperature": temperature} if temperature is not None else {}),
             )
             content = (response.choices[0].message.content or "").strip()
             if not content:
