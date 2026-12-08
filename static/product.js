@@ -204,6 +204,18 @@ window.MoriProduct = (() => {
     drawer.querySelector('.journal-form')?.remove();
   }
 
+  function deleteMemoryButton(memory) {
+    const node = button('刪除記憶', async () => {
+      if (!window.confirm('確定刪除這筆記憶及其所有版本？相關衝突紀錄也會移除，原始聊天與日記正文將保留。此操作無法復原。\n\n' + memory.content)) return;
+      const result = await api('/api/memory/delete', { memory_id: memory.id });
+      if (currentPage !== 'my') return;
+      await showTopics();
+      report(`已刪除 ${result.deleted_count} 個記憶版本，解除 ${result.affected_diaries} 篇日記的相關記憶關聯。`);
+    });
+    node.classList.add('text-red-700');
+    return node;
+  }
+
   async function showTopics(refresh = false, polling = false) {
     clearTimeout(topicTimer);
     const request = ++epoch;
@@ -239,18 +251,42 @@ window.MoriProduct = (() => {
         block.append(element('p',memory.content));
         if(memory.event_time) block.append(element('small',[memory.event_time.start_date,memory.event_time.frequency,memory.event_time.weekdays_json?.join(', '),memory.event_time.end_date].filter(Boolean).join(' · ')));
         appendSources(block,[],[memory]);
+        block.append(deleteMemoryButton(memory));
         const earlier=data.memories.filter(m=>m.logical_id===memory.logical_id && m.id!==memory.id);
         if(earlier.length){const versions=element('details');versions.append(element('summary','歷史與修訂'));for(const old of earlier) versions.append(element('p',`${old.status} · ${old.content}`));block.append(versions);}
         section.append(block);
       }
       root.append(section);
     }
+    const activeChains = new Set(data.memories.filter(m=>m.status==='current').map(m=>m.logical_id));
+    const archivedChains = new Map();
+    for (const m of data.memories) {
+      if (activeChains.has(m.logical_id) || !['historical','corrected'].includes(m.status)) continue;
+      const group = archivedChains.get(m.logical_id) || [];
+      group.push(m);
+      archivedChains.set(m.logical_id, group);
+    }
+    if (archivedChains.size) {
+      const section=panel(); const archived=element('details');
+      archived.append(element('summary','已失效的記憶（'+archivedChains.size+' 組）','cursor-pointer'));
+      for (const group of archivedChains.values()) {
+        group.sort((a,b)=>b.version-a.version);
+        const block=element('div',undefined,'space-y-1 border-b border-neutral-100 py-2');
+        for (const m of group) block.append(element('p',`${m.status} · ${m.content}`));
+        block.append(deleteMemoryButton(group[0])); archived.append(block);
+      }
+      section.append(archived); root.append(section);
+    }
     if(reviews.reviews.length){
       const section=panel();section.append(element('h2','待確認的記憶','font-semibold'));
       for(const item of reviews.reviews){
         section.append(element('p',item.question));
-        if(item.stale){section.append(button('重新檢查',async()=>{await api('/api/memory/reviews/resolve',{id:item.id,recheck:true});await showTopics();}));continue;}
-        for(const m of item.memories){section.append(element('p',`${m.content} · ${m.status}`),button('選擇此記憶',async()=>{await api('/api/memory/reviews/resolve',{id:item.id,memory_id:m.id});await showTopics();}));}
+        if(item.stale){section.append(button('重新檢查',async()=>{await api('/api/memory/reviews/resolve',{id:item.id,recheck:true});await showTopics();}));}
+        for(const m of item.memories){
+          section.append(element('p',`${m.content} · ${m.status}`));
+          if(!item.stale) section.append(button('選擇此記憶',async()=>{await api('/api/memory/reviews/resolve',{id:item.id,memory_id:m.id});await showTopics();}));
+          section.append(deleteMemoryButton(m));
+        }
       }
       root.append(section);
     }

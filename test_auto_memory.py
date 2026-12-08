@@ -50,7 +50,7 @@ def test_chat(db):
                 elif candidate=='喜歡番茄': rel='update';quote='最近改成喜歡番茄'
                 elif candidate=='午餐吃炒飯': rel='correction';quote='不在來源中的證據'
                 else: rel='conflict'
-            comparisons.append(dict(memory_id=old['id'],relation=rel,reason='test',source_index=0,quote=quote))
+            comparisons.append(dict(index=old['index'],relation=rel,reason='test',source_index=0,quote=quote))
         conflict_result=dict(comparisons=comparisons,question='哪筆正確？')
         if system==EVALUATOR_SYSTEM_PROMPT:
             conflict_result.update(source_result)
@@ -113,7 +113,7 @@ def test_diary(db):
             if system not in (CONFLICT_SYSTEM_PROMPT,EVALUATOR_SYSTEM_PROMPT):return result
             p=json.loads(user);out=json.loads(result)
             for item in out.get('comparisons',[]):
-                if item['memory_id']==p.get('conflict_with') and item['relation']=='conflict':
+                if item['index']==p.get('conflict_with') and item['relation']=='conflict':
                     item.update(relation='correction',source_index=0,quote=p['candidate']['content'])
             return json.dumps(out)
     model=AutoModel();repo=DiaryRepository(db);svc=DiaryService(repo,DiaryGenerator(model.complete),editor=DiaryEditor(model.complete),extractor=mock_extractor)

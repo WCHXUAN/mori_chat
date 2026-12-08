@@ -75,7 +75,7 @@ def main():
                 if system==SOURCE_SYSTEM_PROMPT or not source_result['supported']:
                     return json.dumps(source_result)
             if system in (CONFLICT_SYSTEM_PROMPT,EVALUATOR_SYSTEM_PROMPT):
-                conflict_result={'comparisons':[dict(memory_id=m['id'],relation='independent',reason='不同事件') for m in data['candidates']], 'question':''}
+                conflict_result={'comparisons':[dict(index=m['index'],relation='independent',reason='不同事件') for m in data['candidates']], 'question':''}
                 if system==EVALUATOR_SYSTEM_PROMPT:
                     conflict_result.update(source_result)
                 return json.dumps(conflict_result)

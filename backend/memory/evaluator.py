@@ -3,6 +3,7 @@ from .models import MemoryValidationError
 from .prompts import EVALUATOR_SYSTEM_PROMPT
 from .source_checker import SourceChecker, model_json
 from .conflict_detector import ConflictDetector
+from .output_schema import memory_response_format
 
 
 class MemoryEvaluator:
@@ -28,7 +29,8 @@ class MemoryEvaluator:
             if len(primary)!=1:
                 raise MemoryValidationError('主要訊息來源不存在或重複。')
             payload['primary_source_index'] = primary[0]
-        result = model_json(self.complete, EVALUATOR_SYSTEM_PROMPT, payload)
+        result = model_json(self.complete, EVALUATOR_SYSTEM_PROMPT, payload,
+                            response_format=memory_response_format(len(top),len(sources)))
         supported, reason, evidence = SourceChecker.validate(result, sources)
         if not supported:
             return False, reason, [], [], [], {}, ''

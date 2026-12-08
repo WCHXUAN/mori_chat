@@ -34,7 +34,7 @@ def complete(system,user,**kwargs):
         if r['kind']!=c['kind']: rel='independent'
         elif r['content']==c['content'] and r['event_time']==c['event_time']: rel='duplicate'
         else: rel='conflict'
-        rows.append(dict(memory_id=r['id'],relation=rel,reason='固定語意分類'))
+        rows.append(dict(index=r['index'],relation=rel,reason='固定語意分類'))
     assert len(rows)<=5
     conflict_result=dict(comparisons=rows,question='請問哪個記憶正確？')
     if system==EVALUATOR_SYSTEM_PROMPT:
@@ -47,11 +47,11 @@ def verify_components():
         rows.append(dict(fields(str(i)),id=f'M{i}',event_id=f'E{i}',vector_json=json.dumps([1.,float(i)]),dimension=2,embedding_model='mock-test'))
     seen=[]
     def check_rank(system,user,**kwargs):
-        p=json.loads(user);seen.extend(r['id'] for r in p['candidates'])
-        return json.dumps({'comparisons':[dict(memory_id=r['id'],relation='independent',reason='test') for r in p['candidates']]})
+        p=json.loads(user);seen.extend(r['content'] for r in p['candidates'])
+        return json.dumps({'comparisons':[dict(index=r['index'],relation='independent',reason='test') for r in p['candidates']]})
     detector=ConflictDetector(check_rank)
     detector.detect(fields('候選'),dict(vector_json='[1,0]',dimension=2,embedding_model='mock-test'),list(reversed(rows)))
-    assert seen==['M0','M1','M2','M3','M4']
+    assert seen==['0','1','2','3','4']
     assert memories_fingerprint(rows)==memories_fingerprint(list(reversed(rows)))
     assert memories_fingerprint(rows)==memories_fingerprint([dict(r,id='new'+r['id']) for r in rows])
     def false_quote(*args,**kwargs):

@@ -53,7 +53,7 @@ def main():
             assert data['context'][1]==dict(role='user',source_index=1)
             assert data['context'][2]['role']=='assistant' and data['context'][2]['text']=='你是討厭番茄特有的氣味嗎？'
             assert all(s['id']!='A1' for s in sources)
-            return json.dumps(dict(supported=True,reason='使用者明確確認',evidence=[dict(source_index=1,quote='我恨番茄'),dict(source_index=i,quote='對')],comparisons=[dict(memory_id=r['id'],relation='duplicate',reason='同一事實') for r in data['candidates']],question=''))
+            return json.dumps(dict(supported=True,reason='使用者明確確認',evidence=[dict(source_index=1,quote='我恨番茄'),dict(source_index=i,quote='對')],comparisons=[dict(index=r['index'],relation='duplicate',reason='同一事實') for r in data['candidates']],question=''))
         repo=MemoryRepository(db); service=MemoryService(repo,complete)
         result=execute_agent_tool(db,U,'write_memory',FIELDS,source_text='對',memory_service=service,local_sent_at='2026-12-07T13:03:00+08:00',timezone_name=ZONE,history=history)
         assert result['outcome']=='added' and len(calls)==1
@@ -77,7 +77,7 @@ def main():
         def reject_with(evidence):
             def bad(system,user,**kw):
                 p=json.loads(user)
-                return json.dumps(dict(supported=True,reason='bad',evidence=evidence,comparisons=[dict(memory_id=r['id'],relation='duplicate',reason='bad') for r in p['candidates']]))
+                return json.dumps(dict(supported=True,reason='bad',evidence=evidence,comparisons=[dict(index=r['index'],relation='duplicate',reason='bad') for r in p['candidates']]))
             try: MemoryService(repo,bad).add_memory(U,FIELDS,refs,context_message_ids=ids,primary_source_id='U2')
             except MemoryValidationError: return
             raise AssertionError('invalid evidence accepted')

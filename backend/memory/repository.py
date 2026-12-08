@@ -85,6 +85,57 @@ class MemoryRepository:
             m=dict(m,recorded_at=now())
             return self._commit_add(c,u,refs,sources,current,m,search,evidence,duplicates,conflicts,question,replacements)
 
+    def delete_memory(self, u, memory_id):
+        """Delete the selected logical chain, without deleting original messages.
+
+        Reject a deletion that would leave another pending candidate without an
+        open review. All dependent changes are atomic and require no model call.
+        """
+        if not isinstance(memory_id, str) or not memory_id.strip():
+            raise MemoryValidationError('請指定記憶 ID。')
+        with get_connection(self.db_path) as c:
+            c.execute('BEGIN IMMEDIATE')
+            self._user(c, u)
+            target = c.execute('SELECT logical_id FROM memories WHERE user_id=? AND id=?', (u, memory_id)).fetchone()
+            if target is None:
+                raise MemoryValidationError('找不到指定記憶。')
+            ids = {r[0] for r in c.execute('SELECT id FROM memories WHERE user_id=? AND logical_id=?', (u, target['logical_id']))}
+            # Read review relations before deleting; candidate_json may also
+            # reference a former member after rechecking.
+            review_ids = set()
+            open_members = {}
+            for review in c.execute('SELECT * FROM memory_reviews WHERE user_id=?', (u,)):
+                rid = review['id']
+                members = {r[0] for r in c.execute('SELECT memory_id FROM memory_review_members WHERE user_id=? AND review_id=?', (u, rid))}
+                final = c.execute('SELECT memory_id FROM memory_review_resolutions WHERE user_id=? AND review_id=?', (u, rid)).fetchone()
+                data = json.loads(review['candidate_json'])
+                referenced = members | {review['existing_memory_id'], data.get('candidate_memory_id'), data.get('source_candidate_memory_id')}
+                referenced.update(data.get('duplicates') or [])
+                referenced.update(data.get('conflicts') or [])
+                if final: referenced.add(final['memory_id'])
+                if ids & referenced: review_ids.add(rid)
+                if review['status'] == 'open': open_members[rid] = members
+            affected_pending = set().union(*(open_members[rid] for rid in review_ids & open_members.keys())) - ids
+            surviving_members = set().union(*(members for rid, members in open_members.items() if rid not in review_ids))
+            for mid in affected_pending - surviving_members:
+                row = c.execute('SELECT status FROM memories WHERE user_id=? AND id=?', (u, mid)).fetchone()
+                if row and row['status'] == 'pending':
+                    raise VersionConflict('此記憶涉及其他待確認記憶；請先刪除不需要的待確認記憶，或解決該衝突。')
+            affected = {r[0] for r in c.execute('SELECT diary_id,memory_id FROM diary_memories WHERE user_id=?', (u,)) if r['memory_id'] in ids}
+            # Preserve diary text and its previous link snapshot, but leave
+            # source_hash unchanged so the existing stale check still works.
+            for did in sorted(affected):
+                d = c.execute('SELECT * FROM diaries WHERE user_id=? AND diary_id=?', (u, did)).fetchone()
+                mids = [r[0] for r in c.execute('SELECT memory_id FROM diary_memories WHERE user_id=? AND diary_id=? ORDER BY memory_id', (u, did))]
+                message_ids = [r[0] for r in c.execute('SELECT message_id FROM diary_messages WHERE user_id=? AND diary_id=? ORDER BY message_id', (u, did))]
+                c.execute('INSERT INTO diary_history(user_id,diary_id,revision,title,content,memory_ids,generator,generated_at,archived_at,message_ids) VALUES (?,?,?,?,?,?,?,?,?,?)', (u,did,d['revision'],d['title'],d['content'],json.dumps(mids),d['generator'],d['generated_at'],now(),json.dumps(message_ids)))
+                c.execute('UPDATE diaries SET revision=revision+1,updated_at=? WHERE user_id=? AND diary_id=?', (now(),u,did))
+            c.executemany('DELETE FROM memory_reviews WHERE user_id=? AND id=?', [(u,rid) for rid in sorted(review_ids)])
+            c.executemany('DELETE FROM diary_memories WHERE user_id=? AND memory_id=?', [(u,mid) for mid in sorted(ids)])
+            c.executemany('DELETE FROM memories WHERE user_id=? AND id=?', [(u,mid) for mid in sorted(ids)])
+            # The FK cascades delete search vectors, event_time and sources.
+            return dict(deleted_count=len(ids), deleted_memory_ids=sorted(ids), affected_diaries=len(affected), deleted_reviews=len(review_ids))
+
     @staticmethod
     def _attach_evidence(c,u,mid,evidence):
         for e in evidence:

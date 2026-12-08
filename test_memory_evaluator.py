@@ -21,11 +21,14 @@ def main():
             calls.append(p)
             assert p['sources'] == sources
             assert p['candidate'] == candidate
-            assert p['conflict_with'] == conflict_with
+            assert p['conflict_with'] == (4 if conflict_with else None)
+            schema = kwargs['response_format']['json_schema']['schema']
+            assert schema['properties']['comparisons']['maxItems'] == len(p['candidates'])
+            assert all('id' not in r for r in p['candidates'])
             assert p['before_content'] == before_content
             out = dict(supported=True, reason='supported',
                        evidence=[dict(source_index=0, quote='喜歡番茄')],
-                       comparisons=[dict(memory_id=r['id'], relation='independent', reason='test') for r in p['candidates']], question='')
+                       comparisons=[dict(index=r['index'], relation='independent', reason='test') for r in p['candidates']], question='')
             if reply is not None:
                 out = reply(out)
             return json.dumps(out)
@@ -38,9 +41,9 @@ def main():
     assert evaluate(existing=[])[:2] == (True, 'supported')
     assert calls[0]['candidates'] == []
     assert evaluate()[3:6] == ([], [], {})
-    assert [r['id'] for r in calls[0]['candidates']] == ['M0','M1','M2','M3','M4']
+    assert [r['content'] for r in calls[0]['candidates']] == [f'舊狀態{i}' for i in range(5)]
     evaluate(conflict_with='M7', before_content='之前的日記')
-    assert [r['id'] for r in calls[0]['candidates']] == ['M0','M1','M2','M3','M7']
+    assert [r['content'] for r in calls[0]['candidates']] == [f'舊狀態{i}' for i in (0,1,2,3,7)]
     assert evaluate(lambda out: dict(supported=False, reason='不支持')) == (False, '不支持', [], [], [], {}, '')
 
     def reject(reply):
@@ -54,7 +57,11 @@ def main():
     reject(lambda out: dict(out, evidence=[]))
     reject(lambda out: dict(out, comparisons=out['comparisons'][:-1]))
     reject(lambda out: dict(out, comparisons=[*out['comparisons'], out['comparisons'][0]]))
-    reject(lambda out: dict(out, comparisons=[dict(out['comparisons'][0], memory_id='other-user'), *out['comparisons'][1:]]))
+    reject(lambda out: dict(out, comparisons=[dict(out['comparisons'][0], index=99), *out['comparisons'][1:]]))
+    reject(lambda out: dict(out, comparisons=[dict(out['comparisons'][0], index=True), *out['comparisons'][1:]]))
+    reject(lambda out: dict(out, comparisons=[dict(out['comparisons'][0], index=-1), *out['comparisons'][1:]]))
+    reject(lambda out: dict(out, comparisons=[dict(out['comparisons'][0], memory_id='M0'), *out['comparisons'][1:]]))
+    assert evaluate(lambda out: dict(out, comparisons=[dict(index=r['index'],relation=r['relation']) for r in reversed(out['comparisons'])]))[3:6] == ([], [], {})
     reject(lambda out: dict(out, supported='true'))
     reject(lambda out: None)
     def modify(out, quote='最近開始喜歡番茄', both=False):
@@ -76,8 +83,37 @@ def main():
         assert str(exc) == 'simulated rate limit'
     else:
         raise AssertionError('provider failure swallowed')
-    print('PASS: one evaluator call, empty/Top-5/explicit predecessor, source quotes, complete unique IDs, conservative replacement, provider error propagation')
+    print('PASS: one evaluator call, empty/Top-5/explicit predecessor, source quotes, complete unique indices, conservative replacement, provider error propagation')
+
+
+def test_adapter_schema():
+    """Verify the real evaluator -> router -> adapter path with an offline SDK client."""
+    from unittest.mock import patch
+    from backend.model_router import ModelRouter
+    from backend.models import OpenRouterAdapter
+    from scripts.test_unified_adapter import Client
+    query = dict(vector_json='[1,0]', dimension=2, embedding_model='mock-test')
+    candidate = validate_fields(dict(content='喜歡番茄', kind='status'))
+    old = dict(query, id='MEM_abc123', kind='status', content='不喜歡番茄', event_time=None)
+    source = dict(kind='message', text='最近開始喜歡番茄了')
+    result = dict(supported=True, reason='supported', evidence=[dict(source_index=0,quote='喜歡番茄')],
+                  comparisons=[dict(index=0,relation='update',reason='changed',source_index=0,quote=source['text'])], question='')
+    client = Client(content=json.dumps(result,ensure_ascii=False))
+    router = ModelRouter('openrouter')
+    router.adapters[f'openrouter:{router.model}'] = OpenRouterAdapter(router.model,client=client)
+    with patch.dict('os.environ', {'OPENROUTER_STRUCTURED_OUTPUT':'schema'}):
+        evaluated = MemoryEvaluator(router.complete).evaluate(candidate,query,[old],[source])
+    assert evaluated[5]['MEM_abc123']['decision']=='updated'
+    assert len(client.calls)==1
+    call=client.calls[0]
+    schema=call['response_format']['json_schema']['schema']
+    comparison=schema['properties']['comparisons']['items']
+    assert comparison['properties']['index']['enum']==[0]
+    assert 'memory_id' not in comparison['properties']
+    assert 'MEM_abc123' not in json.dumps(call['messages'])
+    print('PASS: Evaluator -> ModelRouter -> OpenRouterAdapter native JSON Schema, index-to-ID mapping')
 
 
 if __name__ == '__main__':
     main()
+    test_adapter_schema()

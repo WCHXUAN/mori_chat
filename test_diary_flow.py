@@ -94,7 +94,7 @@ class FixedModel:
                 rel='independent'
                 if category(m['content'])==category(candidate['content']):
                     rel='duplicate' if m['content']==candidate['content'] else 'conflict'
-                comparisons.append(dict(memory_id=m['id'],relation=rel,reason='固定分類'))
+                comparisons.append(dict(index=m['index'],relation=rel,reason='固定分類'))
             conflict_result=dict(comparisons=comparisons,question='哪筆記憶正確？')
             if system==EVALUATOR_SYSTEM_PROMPT:
                 conflict_result.update(source_result)

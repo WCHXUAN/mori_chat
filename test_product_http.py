@@ -44,7 +44,7 @@ def main():
                 if system==SOURCE_SYSTEM_PROMPT or not source_result['supported']:
                     return json.dumps(source_result)
             if system in (CONFLICT_SYSTEM_PROMPT,EVALUATOR_SYSTEM_PROMPT):
-                conflict_result=dict(comparisons=[dict(memory_id=m['id'],relation='conflict',reason='固定判定') for m in data['candidates']],question='哪一筆正確？')
+                conflict_result=dict(comparisons=[dict(index=m['index'],relation='conflict',reason='固定判定') for m in data['candidates']],question='哪一筆正確？')
                 if system==EVALUATOR_SYSTEM_PROMPT:
                     conflict_result.update(source_result)
                 return json.dumps(conflict_result)
@@ -75,7 +75,19 @@ def main():
             selected=next(m['id'] for m in review['memories'] if m['status']=='pending')
             assert api('/api/memory/reviews/resolve',dict(id=review['id'],memory_id=selected))['review']['status']=='resolved'
             assert api('/api/diary?date='+day)['content']=='午餐吃飯。'
-            print('PASS: HTTP register, chat, memories, snapshot, topics, diary generate/edit, review resolution')
+            from urllib.error import HTTPError
+            anonymous=urllib.request.build_opener()
+            try:
+                anonymous.open(urllib.request.Request(base+'/api/memory/delete',data=json.dumps({'memory_id':selected}).encode(),headers={'Content-Type':'application/json'}),timeout=10)
+                raise AssertionError('anonymous deletion accepted')
+            except HTTPError as e:
+                assert e.code==401
+            removed=api('/api/memory/delete',{'memory_id':selected})
+            assert removed['deleted_count']==1
+            assert selected not in [m['id'] for m in api('/api/memories')['memories']]
+            assert api('/api/diary?date='+day)['content']=='午餐吃飯。'
+            assert api('/api/diary?date='+day)['needs_refresh']
+            print('PASS: HTTP register, chat, memories, snapshot, topics, diary generate/edit, review resolution, authenticated deletion')
         finally:
             server.shutdown();server.server_close();worker.join()
 

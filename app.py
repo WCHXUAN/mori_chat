@@ -281,6 +281,14 @@ class MoriRequestHandler(BaseHTTPRequestHandler):
                 self._send_json({"status": "ok", "messages": messages})
                 return
 
+            if parsed.path == "/api/memory/delete":
+                if self.headers.get_content_type() != "application/json":
+                    self._send_json({"status":"error","message":"請使用 application/json。"}, status=415)
+                    return
+                result = MemoryService(MemoryRepository(db_path), None).delete_memory(user["id"], payload.get("memory_id"))
+                self._send_json({"status":"ok", **result})
+                return
+
             if parsed.path == "/api/memory/extract":
                 # 手動觸發（例如使用者結束對話）：擷取尚未處理的訊息並保守合併進長期記憶。
                 self._send_json({"status": "ok", **run_extraction_batch(

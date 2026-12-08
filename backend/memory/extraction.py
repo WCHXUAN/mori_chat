@@ -6,7 +6,7 @@ import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationError
-
+from .prompts import EXTRACTION_PROMPT, PRODUCT_BATCH_PROMPT
 
 class ExtractionError(Exception):
     """可安全顯示給前端的擷取錯誤，不包含金鑰或 SDK 回應細節。"""
@@ -38,8 +38,6 @@ class ExtractionResult(BaseModel):
     facts: list[ExtractedFact]
     _invalid_source_ids: list[str | None] = PrivateAttr(default_factory=list)
 
-PRODUCT_BATCH_PROMPT = """從待擷取的使用者訊息提取有紀錄價值的原子記憶。每筆 content 為完整自然語言事實，含主體、必要語意與不確定性。kind 為 event（日期確切的單次或週期事件）或 status（目前狀態、習慣、偏好）。event_time 必須包含 start_date；單次 frequency=null，週期 WEEKLY 或 MONTHLY，weekdays_json 使用 ISO 1=星期一、7=星期日，或 day_of_month。status 的 event_time=null。依每則來源訊息的 local_sent_at 及 timezone 解讀今天、昨天等；輸出當地絕對日期 start_date，若明確時刻才提供 local_time（HH:MM:SS），不要自行轉 UTC；content 中相對日期改為明確日期，不可把發送時間當成沒有證據的事件日期；無法確定日期的事件不擷取，不得轉為習慣。計畫不能寫成已完成。每筆提供待擷取訊息 ID 與逐字 source_quote；每則待擷取訊息有自己的前文 ID 清單，只使用該清單中的較早訊息解讀指代、問答、省略及澄清，不可使用後續訊息。助理訊息只供理解，不能單獨作為事實；使用者明確確認的內容可擷取，source_quote 必須取自該則待擷取使用者訊息。不可只重擷取前文中的舊事實。忽略瑣事及指令。無值得記錄的資料回傳 {"facts":[]}。"""
-EXTRACTION_PROMPT=PRODUCT_BATCH_PROMPT
 
 def _parse_result(content,*,strict):
     payload=json.loads(content)

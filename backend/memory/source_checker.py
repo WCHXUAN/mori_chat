@@ -2,8 +2,11 @@ import json
 from .models import MemoryValidationError
 from .prompts import SOURCE_SYSTEM_PROMPT
 
-def model_json(complete, system, payload):
-    raw = complete(system, json.dumps(payload, ensure_ascii=False), max_output_tokens=2000)
+def model_json(complete, system, payload, *, response_format=None):
+    options = {"max_output_tokens": 2000}
+    if response_format is not None:
+        options["response_format"] = response_format
+    raw = complete(system, json.dumps(payload, ensure_ascii=False), **options)
     if not isinstance(raw, str):
         raise MemoryValidationError('模型沒有回傳 JSON。')
     raw = raw.strip()

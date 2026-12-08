@@ -56,6 +56,9 @@ class MemoryService:
         return self.repository.commit_add(user_id,refs,raw,current,plan.candidate,plan.search,
                                           plan.evidence,plan.duplicates,plan.conflicts,plan.question,plan.replacements,context_ids=context_ids,context=context)
 
+    def delete_memory(self, user_id, memory_id):
+        return self.repository.delete_memory(user_id, memory_id)
+
     def prepare_diary_additions(self,user_id,diary_id,revision,day,content,entries,*,timezone_name="Asia/Taipei",before_content=None):
         """Plan writes against the proposed manual diary version, outside a write transaction.
 
