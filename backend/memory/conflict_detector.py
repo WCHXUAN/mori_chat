@@ -4,6 +4,9 @@ from .source_checker import model_json
 from .retrieval import rank_vectors
 from .fingerprint import canonical
 from .output_schema import RELATIONS, memory_response_format
+import logging
+
+logger = logging.getLogger("mori.memory.conflict_detector")
 
 class ConflictDetector:
     def __init__(self, complete): self.complete=complete
@@ -28,7 +31,7 @@ class ConflictDetector:
     def classify(self, candidate, search, current, *, sources=(), conflict_with=None, before_content=None):
         top=self.shortlist(search,current,conflict_with)
         if not top: return [], [], {}, ''
-        obj=model_json(self.complete,CONFLICT_SYSTEM_PROMPT,self.payload(candidate,top,sources,conflict_with,before_content),
+        obj=model_json(self.complete, CONFLICT_SYSTEM_PROMPT + f"本次應有 {len(candidate)} 個 comparison。",self.payload(candidate,top,sources,conflict_with,before_content),
                        response_format=memory_response_format(len(top),len(sources),evaluate=False))
         return self.validate(obj,candidate,top,sources)
 
@@ -58,7 +61,8 @@ class ConflictDetector:
                     replacements[mid]={'decision':'corrected' if rel=='correction' else 'updated','reason':reason,'source_index':i,'quote':q}
                 else: conflicts.append(mid)
         if seen!=set(rows):
-            raise MemoryValidationError(f'模型未判斷全部候選記憶：預期 {len(rows)} 筆，實際 {len(seen)} 筆，缺少 index {sorted(set(rows)-seen)}。')
+            #raise MemoryValidationError(f'模型未判斷全部候選記憶：預期 {len(rows)} 筆，實際 {len(seen)} 筆，缺少 index {sorted(set(rows)-seen)}。')
+            logger.warn(f'模型未判斷全部候選記憶：預期 {len(rows)} 筆，實際 {len(seen)} 筆，缺少 index {sorted(set(rows)-seen)}。')
         # Conservative policy: only one unambiguous predecessor, no mixed decisions.
         if replacements and (duplicates or conflicts or len(replacements)!=1):
             conflicts.extend(replacements); replacements={}

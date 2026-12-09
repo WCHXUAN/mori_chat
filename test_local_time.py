@@ -88,8 +88,9 @@ def main():
             raise AssertionError(system)
         service=MemoryService(MemoryRepository(db),complete)
         def extractor(prompt):
-            assert LOCAL in prompt and 'timezone=Asia/Taipei' in prompt
-            return {'facts':[dict(content='2026-12-05 晚上八點去運動。',kind='event',event_time={'start_date':'2026-12-05','local_time':'20:00'},source_message_id=msg['id'],source_quote=text)]}
+            target=json.loads(prompt)['targets'][0]
+            assert target['local_sent_at']==LOCAL and target['timezone']==ZONE
+            return {'facts':[dict(content='2026-12-05 晚上八點去運動。',kind='event',event_time={'start_date':'2026-12-05','local_time':'20:00'},source_index=0,source_quote=text)]}
         result=run_extraction_batch(db,U,extractor=extractor,memory_service=service)
         assert result['processed']==1 and result['stored']==1 and not result['error'],result
         memories=db_list_memories(db,U); assert len(memories)==1

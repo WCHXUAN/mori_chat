@@ -135,66 +135,182 @@ def mock_extractor(_text):
     return {"facts": []}
 
 
-def _run_extraction_batch(db_path,user_id,extractor,*,retry=False,message_ids=None,memory_service=None):
+def _run_extraction_batch(
+    db_path, user_id, extractor, *, retry=False, message_ids=None, memory_service=None
+):
     from .event_time import validate_fields, source_rule
     from .context import dialogue_refs, CONTEXT_MESSAGES, no_record
-    from ..temporal import message_local
-    summary=dict(pending=0,skipped=0,processed=0,facts=0,stored=0,duplicates=0,reviews=0,discarded=0,incomplete=0,error=None,rejections={},coverage_unverified=0,recovery_calls=0,model_calls=0)
-    pending=db_pending_user_messages(db_path,user_id,message_ids=message_ids)
-    parked=db_pending_user_messages(db_path,user_id,min_attempts=3,max_attempts=2147483647,message_ids=message_ids)
-    if retry: pending.extend(parked)
-    elif parked: summary.update(incomplete=len(parked),error='部分訊息等待手動重新擷取。')
-    summary['pending']=len(pending)
-    if not pending: return summary
-    if memory_service is None: raise PipelineUnavailable('擷取必須提供 MemoryService。')
-    if extractor is None: raise PipelineUnavailable("擷取必須提供已配置的 extractor。")
-    extract=extractor
-    todo=[m for m in pending if not m['id'].startswith('U_CORR_') and not no_record(m['text']) and (needs_record(m['text']) or re.fullmatch(r'(?:對|對啊|是|是的|沒錯|不是|不對|沒問題|確實)[。！!\s]*',m['text'].strip()))]
-    skipped=[m for m in pending if m not in todo]
-    db_mark_messages_extracted(db_path,user_id,[(m['id'],'skipped',0) for m in skipped],_now().isoformat())
-    summary['skipped']=len(skipped)
+    from .extraction_input import build_batch_payload
+    from .models import MemoryValidationError
+    summary = dict(
+        pending=0,
+        skipped=0,
+        processed=0,
+        facts=0,
+        stored=0,
+        duplicates=0,
+        reviews=0,
+        discarded=0,
+        incomplete=0,
+        error=None,
+        rejections={},
+        coverage_unverified=0,
+        recovery_calls=0,
+        model_calls=0,
+        failures=[]
+    )
+    summary["failures"] = []
+    pending = db_pending_user_messages(db_path, user_id, message_ids=message_ids)
+    parked = db_pending_user_messages(
+        db_path,
+        user_id,
+        min_attempts=3,
+        max_attempts=2147483647,
+        message_ids=message_ids,
+    )
+    if retry:
+        pending.extend(parked)
+    elif parked:
+        summary.update(incomplete=len(parked), error="部分訊息等待手動重新擷取。")
+    summary["pending"] = len(pending)
+    if not pending:
+        return summary
+    if memory_service is None:
+        raise PipelineUnavailable("擷取必須提供 MemoryService。")
+    if extractor is None:
+        raise PipelineUnavailable("擷取必須提供已配置的 extractor。")
+    extract = extractor
+    todo = [
+        m
+        for m in pending
+        if not m["id"].startswith("U_CORR_")
+        and not no_record(m["text"])
+        and (
+            needs_record(m["text"])
+            or re.fullmatch(
+                r"(?:對|對啊|是|是的|沒錯|不是|不對|沒問題|確實)[。！!\s]*",
+                m["text"].strip(),
+            )
+        )
+    ]
+    skipped = [m for m in pending if m not in todo]
+    db_mark_messages_extracted(
+        db_path, user_id, [(m["id"], "skipped", 0) for m in skipped], _now().isoformat()
+    )
+    summary["skipped"] = len(skipped)
     for chunk in _chunks(todo):
-        if summary['model_calls']>=6:
-            summary['incomplete']+=len(chunk);summary['error']='已達擷取呼叫上限。';continue
-        by_id={m['id']:m for m in chunk}; counts={mid:0 for mid in by_id}; failed=set()
+        if summary["model_calls"] >= 6:
+            summary["incomplete"] += len(chunk)
+            summary["error"] = "已達擷取呼叫上限。"
+            continue
+        by_id = {m["id"]: m for m in chunk}
+        counts = {mid: 0 for mid in by_id}
+        failed = set()
         try:
-            windows={m['id']:db_extraction_context(db_path,user_id,m,with_ids=True,include_assistant=True,limit=CONTEXT_MESSAGES) for m in chunk}
+            windows = {
+                m["id"]: db_extraction_context(
+                    db_path,
+                    user_id,
+                    m,
+                    with_ids=True,
+                    include_assistant=True,
+                    limit=CONTEXT_MESSAGES,
+                )
+                for m in chunk
+            }
             # One copy per context row, with explicit per-target context IDs.
-            context_rows={r['id']:r for rows in windows.values() for r in rows if r['id'] not in by_id and not no_record(r['text'])}
-            context='\n'.join(f"【上下文 {r['id']}｜role={r['role']}｜local_sent_at={message_local(r)}｜timezone={r['timezone']}】\n{r['text']}" for r in context_rows.values())
-            text='【上下文】\n'+context+'\n'+'\n'.join(f"【待擷取 {m['id']}｜local_sent_at={message_local(m)}｜timezone={m['timezone']}】\n{m['text']}\n【此訊息的前文 ID：{','.join(r['id'] for r in windows[m['id']] if not no_record(r['text']))}】" for m in chunk)
-            summary['model_calls']+=1
-            result=extract(text); facts=_get(result,'facts')
-            if not isinstance(facts,list): raise ValueError('invalid facts')
-            for mid in getattr(result,'_invalid_source_ids',[]): failed.update([mid] if mid in by_id else by_id)
-            for fact in facts:
+            payload=build_batch_payload(chunk,windows)
+            text=json.dumps(payload,ensure_ascii=False,separators=(',',':'))
+            summary["model_calls"] += 1
+            result = extract(text)
+            facts = _get(result, "facts")
+            if not isinstance(facts, list):
+                raise ValueError("invalid facts")
+
+            def resolve_index(index):
+                return chunk[index]['id'] if type(index) is int and 0<=index<len(chunk) else None
+            def record_invalid(index,reason):
+                mid=resolve_index(index)
+                failed.update([mid] if mid is not None else by_id)
+                summary['discarded']+=1
+                summary['failures'].append(dict(
+                    stage=('extraction_source_validation'
+                        if reason in ('invalid_source_index','invalid_source_quote')
+                        else 'extraction_fact_validation'),
+                    source_index=index,
+                    source_message_id=mid,
+                    reason=reason
+                    )
+                )
+            for invalid in getattr(result,'_invalid_facts',[]):
                 summary['facts']+=1
-                mid=_get(fact,'source_message_id'); quote=_get(fact,'source_quote')
-                if mid not in by_id or not isinstance(quote,str) or not quote.strip() or quote not in by_id[mid]['text']:
-                    failed.update([mid] if mid in by_id else by_id);summary['discarded']+=1;continue
+                record_invalid(invalid['source_index'],invalid['reason'])
+            for fact in facts:
+                summary["facts"] += 1
+                index=_get(fact,'source_index'); mid=resolve_index(index); quote=_get(fact,'source_quote')
+                if mid is None:
+                    record_invalid(index,'invalid_source_index')
+                    continue
+                if not isinstance(quote,str) or not quote.strip() or quote not in by_id[mid]['text']:
+                    record_invalid(index,'invalid_source_quote')
+                    continue
                 try:
-                    rule=_get(fact,'event_time')
-                    if hasattr(rule,'model_dump'): rule=rule.model_dump()
-                    elif hasattr(rule,'dict'): rule=rule.dict()
-                    fields=validate_fields(dict(content=_get(fact,'content'),kind=_get(fact,'kind'),event_time=source_rule(rule,by_id[mid]['timezone'])))
-                    refs, context_ids=dialogue_refs(windows[mid],mid)
-                    r=memory_service.add_memory(user_id,fields,refs,context_message_ids=context_ids,primary_source_id=mid)
-                    if r.status=='unsupported':
-                        summary['discarded']+=1
-                        summary['rejections']['unsupported']=summary['rejections'].get('unsupported',0)+1
+                    rule = _get(fact, "event_time")
+                    if hasattr(rule, "model_dump"):
+                        rule = rule.model_dump()
+                    elif hasattr(rule, "dict"):
+                        rule = rule.dict()
+                    fields = validate_fields(
+                        dict(
+                            content=_get(fact, "content"),
+                            kind=_get(fact, "kind"),
+                            event_time=source_rule(rule, by_id[mid]["timezone"]),
+                        )
+                    )
+                    refs, context_ids = dialogue_refs(windows[mid], mid)
+                    r = memory_service.add_memory(
+                        user_id,
+                        fields,
+                        refs,
+                        context_message_ids=context_ids,
+                        primary_source_id=mid,
+                    )
+                    if r.status == "unsupported":
+                        summary["discarded"] += 1
+                        summary["rejections"]["unsupported"] = (
+                            summary["rejections"].get("unsupported", 0) + 1
+                        )
                         continue
-                    summary[{'added':'stored','corrected':'stored','updated':'stored','duplicate':'duplicates','conflict':'reviews'}[r.status]]+=1
-                    counts[mid]+=1
-                except Exception:
-                    failed.add(mid);summary['discarded']+=1;logger.exception('記憶寫入失敗')
-        except Exception:
-            failed.update(by_id);logger.exception('記憶擷取失敗')
-        done=[(mid,'done',count) for mid,count in counts.items() if mid not in failed]
-        db_mark_messages_extracted(db_path,user_id,done,_now().isoformat())
-        db_record_extraction_failures(db_path,user_id,sorted(failed))
-        summary['processed']+=len(done);summary['incomplete']+=len(failed)
-        if failed: summary['error']='部分訊息擷取未完成，成功寫入的記憶已保留。'
+                    summary[
+                        {
+                            "added": "stored",
+                            "corrected": "stored",
+                            "updated": "stored",
+                            "duplicate": "duplicates",
+                            "conflict": "reviews",
+                        }[r.status]
+                    ] += 1
+                    counts[mid] += 1
+                except Exception as exc:
+                    failed.add(mid);summary['discarded']+=1
+                    summary['failures'].append(dict(stage='memory_write',source_index=index,source_message_id=mid,error_type=type(exc).__name__,error=str(exc) if isinstance(exc,MemoryValidationError) else '記憶寫入失敗。'))
+                    logger.exception('記憶寫入失敗')
+        except Exception as exc:
+            failed.update(by_id)
+            summary['failures'].append(dict(stage='extraction',error_type=type(exc).__name__,reason='batch_failed'))
+            logger.exception('記憶擷取失敗')
+
+        done = [
+            (mid, "done", count) for mid, count in counts.items() if mid not in failed
+        ]
+        db_mark_messages_extracted(db_path, user_id, done, _now().isoformat())
+        db_record_extraction_failures(db_path, user_id, sorted(failed))
+        summary["processed"] += len(done)
+        summary["incomplete"] += len(failed)
+        if failed:
+            summary["error"] = "部分訊息擷取未完成，成功寫入的記憶已保留。"
     return summary
+
 
 def due_reason(pending: int, last_sent_at: str, now: datetime) -> str | None:
     if pending >= TRIGGER_PENDING:

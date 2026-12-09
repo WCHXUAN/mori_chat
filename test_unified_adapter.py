@@ -22,7 +22,7 @@ from backend.memory.extraction import ExtractionError
 class Client:
     def __init__(self, content=None, error=None):
         self.calls = []
-        self.content = content or json.dumps({'facts':[{'content':'使用者討厭番茄','kind':'status','source_quote':'我討厭番茄'}]},ensure_ascii=False)
+        self.content = content or json.dumps({'facts':[{'content':'使用者討厭番茄','kind':'status','source_quote':'我討厭番茄','source_index':0}]},ensure_ascii=False)
         self.error = error
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
     def create(self, **kw):
@@ -103,7 +103,8 @@ def main():
         c=Client(); router=ModelRouter('openrouter')
         router.adapters[f'openrouter:{router.model}']=OpenRouterAdapter(router.model,client=c)
         for batch in (True,False):
-            result=app.product_extractor(router,batch=batch)('我討厭番茄')
+            from backend.memory.extraction_input import preview_payload
+            result=app.product_extractor(router,batch=batch)(json.dumps(preview_payload('我討厭番茄'),ensure_ascii=False) if batch else '我討厭番茄')
             assert result.facts[0].content=='使用者討厭番茄'
         assert len(c.calls)==2 and all(x['model']==router.model for x in c.calls)
         assert all(x['response_format']['json_schema']['name']=='extraction_result' for x in c.calls)
@@ -120,7 +121,7 @@ def main():
         else: raise AssertionError('429 swallowed')
         assert len(c.calls)==before+1
         c.error=None
-        c.content=json.dumps({'facts':[{'content':'假的記憶','kind':'status','source_quote':'沒有這段引文'}]})
+        c.content=json.dumps({'facts':[{'content':'假的記憶','kind':'status','source_quote':'沒有這段引文','source_index':0}]})
         try: app.product_extractor(router,batch=False)('我討厭番茄')
         except ExtractionError: pass
         else: raise AssertionError('invalid quote accepted')

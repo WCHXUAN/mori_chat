@@ -187,7 +187,7 @@ def test_extraction(db):
     model=FixedModel(); mem=MemoryService(MemoryRepository(db),model.complete)
     def extract(_text):
         return {'facts':[dict(content='完成資料庫重構',kind='event',event_time={'start_date':DAY.isoformat()},
-                              source_quote='今天完成資料庫重構。',source_message_id='C1')]}
+                              source_quote='今天完成資料庫重構。',source_index=0)]}
     result=run_extraction_batch(db,U,extractor=extract,memory_service=mem)
     assert result['stored']==1 and result['processed']==1 and not result['error'],result
     assert EVALUATOR_SYSTEM_PROMPT in model.calls and not db_pending_user_messages(db,U)

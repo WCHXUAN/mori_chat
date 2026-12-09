@@ -63,10 +63,12 @@ def main():
             assert actual=={'U1',virtual},actual
         # Batch sees each message's own chronological context, not later replies or other sessions.
         def extractor(text):
-            assert '【上下文 A1｜role=assistant' in text and '【上下文 U1｜role=user' in text
-            assert 'A2' not in text and 'S2_U' not in text and 'OTHER_U' not in text
-            assert '【此訊息的前文 ID：U0,U1,A1】' in text
-            return dict(facts=[dict(FIELDS,source_message_id='U2',source_quote='對')])
+            p=json.loads(text)
+            assert len(p['targets'])==1 and p['targets'][0]['context_indices']==[0,1,2]
+            assert [r['role'] for r in p['context']]==['user','user','assistant']
+            assert p['context'][1]['text']=='我恨番茄'
+            assert all(x not in text for x in ('A2','S2_U','OTHER_U','U1','U2'))
+            return dict(facts=[dict(FIELDS,source_index=0,source_quote='對')])
         result=run_extraction_batch(db,U,extractor=extractor,memory_service=service,message_ids=['U2'])
         assert result['processed']==1 and result['duplicates']==1 and not result['error'],result
         assert len(calls)==2
@@ -123,10 +125,12 @@ def main():
         with get_connection(db) as c:
             c.execute('DELETE FROM extraction_state WHERE user_id=? AND message_id=?',(U,'U2'))
         def multi_extract(text):
-            assert '【待擷取 U2｜' in text and '【待擷取 U3｜' in text
-            assert '【此訊息的前文 ID：U0,U1,A1】' in text
-            assert '【此訊息的前文 ID：U0,U1,A1,U2,A2】' in text
-            return dict(facts=[dict(FIELDS,source_message_id='U2',source_quote='對')])
+            p=json.loads(text)
+            assert [t['index'] for t in p['targets']]==[0,1]
+            assert [t['context_indices'] for t in p['targets']]==[[0,1,2],[0,1,2,3,4]]
+            assert p['context'][3]['text']==p['targets'][0]['text']
+            assert all(x not in text for x in ('U2','U3','A2'))
+            return dict(facts=[dict(FIELDS,source_index=0,source_quote='對')])
         result=run_extraction_batch(db,U,extractor=multi_extract,memory_service=service,message_ids=['U2','U3'])
         assert result['processed']==2 and result['duplicates']==1 and not result['error'],result
         assert len(calls)==4
